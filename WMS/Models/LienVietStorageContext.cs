@@ -138,6 +138,8 @@ public partial class LienVietStorageContext : DbContext
         {
             entity.ToTable("LeaveRequest");
 
+            entity.Property(e => e.Assignee).HasMaxLength(50);
+            entity.Property(e => e.AssigneeCode).HasMaxLength(10);
             entity.Property(e => e.Code).HasMaxLength(10);
             entity.Property(e => e.CreateBy).HasMaxLength(50);
             entity.Property(e => e.CreateDate).HasColumnType("datetime");
@@ -236,6 +238,8 @@ public partial class LienVietStorageContext : DbContext
             entity.Property(e => e.Cccd)
                 .HasMaxLength(50)
                 .HasColumnName("CCCD");
+            entity.Property(e => e.CccdAddress).HasMaxLength(100);
+            entity.Property(e => e.CccdDate).HasColumnType("datetime");
             entity.Property(e => e.CodeUser).HasMaxLength(10);
             entity.Property(e => e.CreateAt).HasColumnType("datetime");
             entity.Property(e => e.CreateBy).HasMaxLength(50);

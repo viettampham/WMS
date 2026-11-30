@@ -65,5 +65,9 @@ public partial class User
 
     public string? DirectManagerCode { get; set; }
 
+    public DateTime? CccdDate { get; set; }
+
+    public string? CccdAddress { get; set; }
+
     public virtual Role RoleLevelNavigation { get; set; } = null!;
 }

@@ -48,4 +48,8 @@ public partial class LeaveRequest
     public string? PendingAsigneeName { get; set; }
 
     public string? PendingAsigneeCode { get; set; }
+
+    public string? Assignee { get; set; }
+
+    public string? AssigneeCode { get; set; }
 }

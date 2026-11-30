@@ -124,9 +124,32 @@ namespace WMS.Controllers
             return Ok(res);
         }
 
+        [HttpGet("get-assignee-depart")]
+        public async Task<IActionResult> GetAssigneDepart(string codeuser) {
+            var res = await _leaveRequest.GetAssigneDepart(codeuser);
+            return Ok(res);
+        }
+
         [HttpPost("tiep-nhan-don")]
         public async Task<IActionResult> TiepNhanDon(TiepNhanDonRequest req) {
             var res = await _leaveRequest.TiepNhanDon(req);
+            return Ok(res);
+        }
+
+        [HttpGet("export-word/{codeleave}")]
+        public async Task<IActionResult> ExportWord(string codeleave)
+        {
+            var fileBytes = await _leaveRequest.ExportDonNghiPhepToWord(codeleave);
+
+            return File(
+                fileBytes,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                $"DonNghiPhep_{codeleave}.docx");
+        }
+
+        [HttpPost("cancle-leaver-request")]
+        public async Task<IActionResult> CancelLeaveRequest(HuyTiepNhanDon req) { 
+            var res = await _leaveRequest.CancelLeaveRequest(req);
             return Ok(res);
         }
     }

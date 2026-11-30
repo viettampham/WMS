@@ -11,7 +11,7 @@ namespace WMS.Services.impl
         Task<CommonResponseModel<LeaveResponse>> CreateleaveRequest(CreateLeaveRequest req);
         Task<CommonResponseModel<PagingResponse<LeaveResponse>>> GetLeave(GetLeaveRequest req);
 
-        Task<CommonResponseModel<string>> CancelLeaveRequest(int id);
+        Task<CommonResponseModel<string>> CancelLeaveRequest(HuyTiepNhanDon req);
 
         Task<CommonResponseModel<LeaveType>> GetTypes();
         Task<CommonResponseModel<LeaveResponse>> GetLeaveByCode(string Code);
@@ -42,6 +42,7 @@ namespace WMS.Services.impl
         Task<CommonResponseModel<PagingResponse<LeaveResponse>>> GetListTiepNhan(GetTiepNhanRequest req);
 
         Task<CommonResponseModel<string>> TiepNhanDon(TiepNhanDonRequest req);
+        Task<CommonResponseModel<PendingAsignee>> GetAssigneDepart(string codeuser);
 
         Task<byte[]> ExportDonNghiPhepToWord(string codeleave);
     }

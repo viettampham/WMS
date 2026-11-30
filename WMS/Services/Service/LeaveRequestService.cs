@@ -5,11 +5,14 @@ using Microsoft.EntityFrameworkCore;
 using System.Drawing;
 using System.Net.NetworkInformation;
 using WMS.Models;
+using WMS.Models.Enum;
 using WMS.Models.Request.LeaveRequest;
 using WMS.Models.Response.Common;
 using WMS.Models.Response.LeaveRequest;
 using WMS.Models.Response.User;
 using WMS.Services.impl;
+using Xceed.Words.NET;
+using Path = System.IO.Path;
 
 namespace WMS.Services.Service
 {
@@ -25,9 +28,52 @@ namespace WMS.Services.Service
             _currentUserService = currentUserService;
         }
 
-        public Task<CommonResponseModel<string>> CancelLeaveRequest(int id)
+        public async Task<CommonResponseModel<string>> CancelLeaveRequest(HuyTiepNhanDon req)
         {
-            throw new NotImplementedException();
+            CommonResponseModel<string> res = new CommonResponseModel<string>();
+            try
+            {
+                LeaveRequest lr = await _context.LeaveRequests.Where(x => x.Id == req.IdLeave).FirstOrDefaultAsync();
+
+                User usrAction = await _context.Users.Where(x => x.CodeUser == req.CodeAction).FirstOrDefaultAsync();
+                if (lr.Status != "Đã tiếp nhận")
+                {
+                    res.Message = "Đơn chưa được tiếp nhận, không thể hủy tiếp nhận";
+                    res.Status = "WARNING";
+                    return res;
+                }
+                else{
+                    lr.Status = "Hủy tiếp nhận";
+                    lr.Message = "Bộ phận hành chính hủy tiếp nhận đơn";
+                    lr.MessageNotice = "Bộ phận hành chính hủy tiếp nhận đơn";
+
+                    
+                    User usr = await _context.Users.Where(x => x.CodeUser == lr.UserCode).FirstOrDefaultAsync();
+                    usr.LeaveRequest -= lr.TotalDays;
+
+                    LogApprove log = new LogApprove
+                    {
+                        LeaveRequestId = lr.Id,
+                        ApproverCode = usrAction.CodeUser,
+                        ApproverName = usrAction.FullName,
+                        Action = "Hủy tiếp nhận",
+                        Comment = req.Comment,
+                        ActionTime = DateTime.Now
+                    };
+
+                    await _context.LogApproves.AddAsync(log);
+                    await _context.SaveChangesAsync();
+
+                    res.Message = "Hủy tiếp nhận thành công";
+                    res.Status = "SUCCESS";
+                    return res;
+                }
+            }
+            catch (Exception ex) {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
         }
 
         public async Task<CommonResponseModel<LeaveResponse>> CreateleaveRequest(CreateLeaveRequest req)
@@ -37,7 +83,8 @@ namespace WMS.Services.Service
             try
             {
                 User u = await _context.Users.Where(x => x.CodeUser == req.CodeUser).FirstOrDefaultAsync();
-                if (u.AnualLeave - u.LeaveRequest < req.TotalDay && req.LeaveType == "Nghỉ phép") {
+                if (u.AnualLeave - u.LeaveRequest < req.TotalDay && req.LeaveType == "Nghỉ phép")
+                {
                     res.Message = "Không còn đủ phép để đăng ký";
                     res.Status = "WARNING";
                     return res;
@@ -68,6 +115,12 @@ namespace WMS.Services.Service
                 newi.MessageNotice = "Đăng ký đơn nghỉ phép thành công";
                 newi.PendingAsigneeName = await _context.Users.Where(x => x.CodeUser == req.PendingAsigneeCode).Select(x => x.FullName).FirstOrDefaultAsync();
                 newi.PendingAsigneeCode = req.PendingAsigneeCode;
+
+                User usr = await _context.Users.Where(x => x.CodeUser == req.AssigneeCode).FirstOrDefaultAsync();
+                if (usr != null) {
+                    newi.AssigneeCode = usr.CodeUser;
+                    newi.Assignee = usr.FullName;
+                }
 
                 await _context.LeaveRequests.AddAsync(newi);
                 await _context.SaveChangesAsync();
@@ -193,7 +246,8 @@ namespace WMS.Services.Service
                                 ? new[] { "Đã xác nhận", "Phát hành" }
                                 : new[] { "Đã phê duyệt", "Hoàn thành", "Đã xác nhận" };
                         }
-                        else {
+                        else
+                        {
                             status = req.Status == "APPROVED"
                             ? new[] { "Đã phê duyệt", "Hoàn thành" }
                             : req.Status == "PENDING"
@@ -346,6 +400,8 @@ namespace WMS.Services.Service
                 ds.ChucVu = u.RoleName;
                 ds.Message = tar.Message;
                 ds.MessageNotice = tar.MessageNotice;
+                ds.Assignee = tar.Assignee;
+                ds.AssigneeCode = tar.AssigneeCode;
 
                 ds.LstLog = await _context.LogApproves.Where(x => x.LeaveRequestId == tar.Id).ToListAsync();
 
@@ -377,7 +433,8 @@ namespace WMS.Services.Service
                         Code = x.CodeUser,
                         Name = x.FullName
                     }).ToListAsync();
-                    if (resu.Count == 0) {
+                    if (resu.Count == 0)
+                    {
                         resu = await _context.Users.Where(x => (x.RoleLevel == u.RoleLevel - 2) && x.PhongBan == u.PhongBan).Select(x => new PendingAsignee()
                         {
                             Code = x.CodeUser,
@@ -385,7 +442,8 @@ namespace WMS.Services.Service
                         }).ToListAsync();
                     }
                 }
-                else if (u.RoleLevel == 3) {
+                else if (u.RoleLevel == 3)
+                {
                     resu = await _context.Users.Where(x => (x.RoleLevel == 3) && x.PhongBan == "Hành chính nhân sự").Select(x => new PendingAsignee()
                     {
                         Code = x.CodeUser,
@@ -473,7 +531,8 @@ namespace WMS.Services.Service
                 await _context.SaveChangesAsync();
 
                 List<LogApprove> lstLog = new List<LogApprove>();
-                if (upl.RoleLevel == 5) {
+                if (upl.RoleLevel == 5)
+                {
                     LogApprove log = new LogApprove
                     {
                         LeaveRequestId = tget.Id,
@@ -484,7 +543,9 @@ namespace WMS.Services.Service
                         ActionTime = DateTime.Now
                     };
                     lstLog.Add(log);
-                } else if (upl.RoleLevel == 4) {
+                }
+                else if (upl.RoleLevel == 4)
+                {
                     LogApprove log = new LogApprove
                     {
                         LeaveRequestId = tget.Id,
@@ -750,7 +811,8 @@ namespace WMS.Services.Service
                     };
                     lstLog.Add(log);
                 }
-                else {
+                else
+                {
                     LogApprove log1 = new LogApprove
                     {
                         LeaveRequestId = tget.Id,
@@ -819,7 +881,7 @@ namespace WMS.Services.Service
 
                 List<LeaveRequest> lst = await _context.LeaveRequests.Where(x => x.FromDate >= frDate && x.FromDate <= toDate).ToListAsync();
                 ReportLeave rsult = new ReportLeave();
-                rsult.TotalLeaves = lst.Where(x=>x.CurrentStep >= 2).Count();
+                rsult.TotalLeaves = lst.Where(x => x.CurrentStep >= 2).Count();
                 rsult.LeaveApproveds = lst.Where(x => x.Status == "Đã phê duyệt").Count();
                 rsult.LeavePendings = lst.Where(x => x.Status == "Phát hành" || x.Status == "Đã xác nhận").Count();
                 rsult.LeaveRefuseds = lst.Where(x => x.Status == "Từ chối").Count();
@@ -1174,14 +1236,17 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<InfoLeaveUser>> GetInfoLeaveUser(string codeuser)
         {
             CommonResponseModel<InfoLeaveUser> res = new CommonResponseModel<InfoLeaveUser>();
-            try {
+            try
+            {
                 User u = await _context.Users.Where(x => x.CodeUser == codeuser).FirstOrDefaultAsync();
-                if (u == null) {
+                if (u == null)
+                {
                     res.Message = "Không tồn tại thông tin người dùng " + codeuser;
                     res.Status = "ERROR";
                     return res;
                 }
-                InfoLeaveUser resul = new InfoLeaveUser() { 
+                InfoLeaveUser resul = new InfoLeaveUser()
+                {
                     AnualLeave = u.AnualLeave,
                     LeaveUsed = u.LeaveRequest,
                     LeaveRemaining = u.AnualLeave - u.LeaveRequest
@@ -1193,7 +1258,8 @@ namespace WMS.Services.Service
                 res.Data = resul;
                 return res;
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
@@ -1203,7 +1269,8 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<ReceiveLeave>> GetCountMenuTiepNhan()
         {
             CommonResponseModel<ReceiveLeave> res = new CommonResponseModel<ReceiveLeave>();
-            try {
+            try
+            {
                 ReceiveLeave resu = new ReceiveLeave();
                 resu.CountReceive = await _context.LeaveRequests.Where(x => x.Status == "Đã tiếp nhận").CountAsync();
                 resu.CountPending = await _context.LeaveRequests.Where(x => x.Status == "Đã phê duyệt").CountAsync();
@@ -1214,7 +1281,8 @@ namespace WMS.Services.Service
 
                 return res;
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
@@ -1267,7 +1335,8 @@ namespace WMS.Services.Service
             try
             {
                 LeaveRequest tget = await _context.LeaveRequests.Where(x => x.Code == req.CodeLeave).FirstOrDefaultAsync();
-                if (tget == null) {
+                if (tget == null)
+                {
                     res.Message = "Không tồn tại đơn nghỉ phép";
                     res.Status = "ERROR";
                     return res;
@@ -1296,7 +1365,84 @@ namespace WMS.Services.Service
                 res.Status = "SUCCESS";
                 return res;
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<byte[]> ExportDonNghiPhepToWord(string codeleave)
+        {
+            LeaveRequest leave = await _context.LeaveRequests.Where(x => x.Code == codeleave).FirstOrDefaultAsync();
+
+            User userleave = await _context.Users.Where(x => x.CodeUser == leave.UserCode).FirstOrDefaultAsync();
+
+            User managerDepartment = await _context.Users.Where(x => x.PhongBan == userleave.PhongBan && x.RoleLevel == (Int32)ERoleUser.Manager).FirstOrDefaultAsync();
+
+            PathConfig pathCog = await _context.PathConfigs.Where(x => x.PathName == "LeaveRequest_Template").FirstOrDefaultAsync();
+
+            var tempFile = Path.Combine(
+                Path.GetTempPath(),
+                $"DonNghiPhep_{Guid.NewGuid()}.docx");
+
+            File.Copy(pathCog.PathLocation, tempFile, true);
+
+            using (var document = DocX.Load(tempFile))
+            {
+                document.ReplaceText("{{year}}", leave.FromDate.Value.Year.ToString() ?? "");
+                document.ReplaceText("{{managerdepart}}", managerDepartment.FullName ?? "");
+                document.ReplaceText("{{fullname}}", leave.Fullname ?? "");
+                document.ReplaceText("{{gender}}", userleave.Gender ?? "");
+                document.ReplaceText("{{dateofbirth}}", userleave.DateOfBirth.ToString("dd/MM/yyyy") ?? "");
+                document.ReplaceText("{{cccd}}", userleave.Cccd ?? "");
+                document.ReplaceText("{{dateofcccd}}", userleave.CccdDate?.ToString("dd/MM/yyyy") ?? "");
+                document.ReplaceText("{{addressofcccd}}", userleave.CccdAddress ?? "");
+                document.ReplaceText("{{addressofuser}}", userleave.Address ?? "");
+                document.ReplaceText("{{phonenumber}}", userleave.PhoneNumber ?? "");
+                document.ReplaceText("{{depart}}", userleave.PhongBan ?? "");
+                document.ReplaceText("{{position}}", userleave.RoleName ?? "");
+                document.ReplaceText("{{totaldays}}", leave.TotalDays.ToString() ?? "");
+                document.ReplaceText("{{todate}}", leave.ToDate?.ToString("dd/MM/yyyy") ?? "");
+                document.ReplaceText("{{fromdate}}", leave.FromDate?.ToString("dd/MM/yyyy") ?? "");
+
+                document.ReplaceText("{{reason}}", leave.Reason ?? "");
+                document.ReplaceText("{{assignee}}", leave.Assignee ?? "");
+
+                document.ReplaceText("{{datecre}}", leave.CreateDate.Value.Day.ToString() ?? "");
+                document.ReplaceText("{{monthcre}}", leave.CreateDate.Value.Month.ToString() ?? "");
+                document.ReplaceText("{{yearcre}}", leave.CreateDate.Value.Year.ToString() ?? "");
+
+                document.Save();
+            }
+
+            var result = await File.ReadAllBytesAsync(tempFile);
+
+            File.Delete(tempFile);
+
+            return result;
+        }
+
+        public async Task<CommonResponseModel<PendingAsignee>> GetAssigneDepart(string codeuser)
+        {
+            CommonResponseModel<PendingAsignee> res = new CommonResponseModel<PendingAsignee>();
+            try
+            {
+                User user = await _context.Users.Where(x => x.CodeUser == codeuser).FirstOrDefaultAsync();
+                List<PendingAsignee> lst = await _context.Users.Where(x => x.PhongBan == user.PhongBan && x.CodeUser != codeuser).Select(x => new PendingAsignee
+                {
+                    Code = x.CodeUser,
+                    Name = x.FullName
+                }).ToListAsync();
+
+                res.Message = "Thành công";
+                res.Status = "SUCCESS";
+                res.ListData = lst;
+                return res;
+            }
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
