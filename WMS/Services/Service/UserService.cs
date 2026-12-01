@@ -66,6 +66,9 @@ namespace WMS.Services.Service
                 int maxStt = await _dbcontext.Users.MaxAsync(x => (int?)x.Stt) ?? 0;
                 nu.CodeUser = GenerateNextCode(maxStt);
                 nu.Stt = maxStt + 1;
+                nu.CccdDate = request.CccdDate;
+                nu.CccdAddress = request.CccdAddress;
+
 
                 _dbcontext.Users.Add(nu);
                 _dbcontext.SaveChanges();
@@ -101,11 +104,6 @@ namespace WMS.Services.Service
                 .Skip((req.PageIndex - 1) * req.PageSize)
                 .Take(req.PageSize)
                 .ToListAsync();
-
-                var user = users.FirstOrDefault();
-
-                Console.WriteLine($"Name: {user?.DirectManagerName}");
-                Console.WriteLine($"Code: {user?.DirectManagerCode}");
 
                 var data = _mapper.Map<List<UserResponseModal>>(users);
 
@@ -259,9 +257,12 @@ namespace WMS.Services.Service
                 targetU.Status = request.TrangThai;
                 targetU.DirectManagerCode = request.DirectManagerCode;
                 targetU.DirectManagerName = await _dbcontext.Users.Where(x => x.CodeUser == request.DirectManagerCode).Select(x => x.FullName).FirstOrDefaultAsync();
+                targetU.CccdDate = request.CccdDate;
+                targetU.CccdAddress = request.CccdAddress;
 
                 targetU.EditAt = DateTime.Now;
                 targetU.EditBy = _currentUserService.UserName;
+
 
                 _dbcontext.SaveChanges();
 

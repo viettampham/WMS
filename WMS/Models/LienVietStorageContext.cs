@@ -239,7 +239,6 @@ public partial class LienVietStorageContext : DbContext
                 .HasMaxLength(50)
                 .HasColumnName("CCCD");
             entity.Property(e => e.CccdAddress).HasMaxLength(100);
-            entity.Property(e => e.CccdDate).HasColumnType("datetime");
             entity.Property(e => e.CodeUser).HasMaxLength(10);
             entity.Property(e => e.CreateAt).HasColumnType("datetime");
             entity.Property(e => e.CreateBy).HasMaxLength(50);

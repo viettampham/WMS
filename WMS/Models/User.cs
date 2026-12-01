@@ -65,7 +65,7 @@ public partial class User
 
     public string? DirectManagerCode { get; set; }
 
-    public DateTime? CccdDate { get; set; }
+    public DateOnly? CccdDate { get; set; }
 
     public string? CccdAddress { get; set; }
 

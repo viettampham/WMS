@@ -16,5 +16,7 @@
         public bool TrangThai { get; set; }
         public int RoleLevel { get; set; }
         public string? DirectManagerCode { get; set; }
+        public DateOnly CccdDate { get; set; }
+        public string CccdAddress { get; set; }
     }
 }

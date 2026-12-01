@@ -794,9 +794,6 @@ namespace WMS.Services.Service
                     }
                 }
 
-                User userleave = await _context.Users.Where(x => x.CodeUser == tget.UserCode).FirstOrDefaultAsync();
-                userleave.LeaveRequest += tget.TotalDays;
-
                 List<LogApprove> lstLog = new List<LogApprove>();
                 if (tget.Status == "Đã xác nhận")
                 {
@@ -1274,6 +1271,7 @@ namespace WMS.Services.Service
                 ReceiveLeave resu = new ReceiveLeave();
                 resu.CountReceive = await _context.LeaveRequests.Where(x => x.Status == "Đã tiếp nhận").CountAsync();
                 resu.CountPending = await _context.LeaveRequests.Where(x => x.Status == "Đã phê duyệt").CountAsync();
+                resu.CountCancle = await _context.LeaveRequests.Where(x => x.Status == "Hủy tiếp nhận").CountAsync();
 
                 res.Message = "Thành công";
                 res.Status = "SUCCESS";
@@ -1294,7 +1292,20 @@ namespace WMS.Services.Service
             CommonResponseModel<PagingResponse<LeaveResponse>> res = new CommonResponseModel<PagingResponse<LeaveResponse>>();
             try
             {
-                string sttus = req.status == "PENDING" ? "Đã phê duyệt" : "Đã tiếp nhận";
+                string sttus = "";
+
+                if (req.status == "PENDING")
+                {
+                    sttus = "Đã phê duyệt";
+                }
+                else if (req.status == "RECEIVED") {
+                    sttus = "Đã tiếp nhận";
+                }
+                else if (req.status == "CANCLED")
+                {
+                    sttus = "Hủy tiếp nhận";
+                }
+
                 var query = _context.LeaveRequests
                     .Where(x => x.Status == sttus).OrderByDescending(x => x.Id).AsQueryable();
 
@@ -1345,6 +1356,11 @@ namespace WMS.Services.Service
                 tget.Status = "Đã tiếp nhận";
                 tget.CurrentStep = 5;
                 tget.Message = "Bộ phận hành chính đã tiếp nhận đơn";
+
+
+                User usrLeave = await _context.Users.Where(x => x.CodeUser == tget.UserCode).FirstOrDefaultAsync();
+                usrLeave.LeaveRequest += tget.TotalDays;
+
 
                 User u = await _context.Users.Where(x => x.CodeUser == req.CodeUserTiepNhan).FirstOrDefaultAsync();
 

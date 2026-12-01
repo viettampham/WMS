@@ -15,5 +15,7 @@
         public string CCCD { get; set; }
         public string PhongBan { get; set; }
         public string DirectManagerCode { get; set; }
+        public DateOnly CccdDate { get; set; }
+        public string CccdAddress { get; set; }
     }
 }

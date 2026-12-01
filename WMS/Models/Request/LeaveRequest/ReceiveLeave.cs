@@ -6,5 +6,6 @@ namespace WMS.Models.Request.LeaveRequest
     {
         public int CountPending { get; set; }
         public int CountReceive { get; set; }
+        public int CountCancle { get; set; }
     }
 }

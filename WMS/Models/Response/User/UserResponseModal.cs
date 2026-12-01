@@ -27,6 +27,8 @@
         public string CodeUser { get; set; }
         public string? DirectManagerName { get; set; }
         public string? DirectManagerCode { get; set; }
+        public string? CccdAddress { get; set; }
+        public DateOnly? CccdDate { get; set; }
     }
 
 
