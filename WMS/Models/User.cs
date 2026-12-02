@@ -69,5 +69,7 @@ public partial class User
 
     public string? CccdAddress { get; set; }
 
+    public DateOnly HireDate { get; set; }
+
     public virtual Role RoleLevelNavigation { get; set; } = null!;
 }

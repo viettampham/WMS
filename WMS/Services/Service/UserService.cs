@@ -68,7 +68,7 @@ namespace WMS.Services.Service
                 nu.Stt = maxStt + 1;
                 nu.CccdDate = request.CccdDate;
                 nu.CccdAddress = request.CccdAddress;
-
+                nu.HireDate = request.HireDate;
 
                 _dbcontext.Users.Add(nu);
                 _dbcontext.SaveChanges();
