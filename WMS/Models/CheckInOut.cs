@@ -7,7 +7,7 @@ public partial class CheckInOut
 {
     public int UserEnrollNumber { get; set; }
 
-    public DateTime? TimeStr { get; set; }
+    public DateTime TimeStr { get; set; }
 
     public DateTime? TimeDate { get; set; }
 
@@ -20,4 +20,8 @@ public partial class CheckInOut
     public int? MachineNo { get; set; }
 
     public int? WorkCode { get; set; }
+
+    public string? UserFullCode { get; set; }
+
+    public string? UserFullName { get; set; }
 }

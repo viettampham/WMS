@@ -472,16 +472,28 @@ namespace WMS.Services.Service
             PathConfig tpath = await _dbcontext.PathConfigs.Where(x => x.PathName == "DataChamCong").FirstOrDefaultAsync();
             List<CheckInOut> result = new();
 
-            string connStr =
-            @"Provider=Microsoft.ACE.OLEDB.12.0;
-              Data Source=D:\Tam\LVL\Proj\Db_ChamCong\WiseEyeOn39\WiseEyeOn39.mdb;
-              Jet OLEDB:Database Password=12112009;";
+            var lastTime = await _dbcontext.CheckInOuts
+            .MaxAsync(x => (DateTime?)x.TimeStr);
+
+            string connStr = $@"
+                Provider=Microsoft.ACE.OLEDB.12.0;
+                Data Source={tpath.PathLocation};
+                Jet OLEDB:Database Password=12112009;";
 
             using var conn = new OleDbConnection(connStr);
 
             await conn.OpenAsync();
 
-            string sql = "SELECT top 100 * FROM CheckInOut order by TimeStr desc";
+            string sql;
+
+            if (lastTime == null)
+            {
+                sql = "SELECT top 100 a.*,b.UserFullCode, b.UserFullName FROM CheckInOut  a left join UserInfo b ON a.UserEnrollNumber = b.UserEnrollNumber ORDER BY TimeStr desc";
+            }
+            else
+            {
+                sql = $"SELECT a.*, b.UserFullCode, b.UserFullName FROM CheckInOut a left join UserInfo b ON a.UserEnrollNumber = b.UserEnrollNumber WHERE TimeStr > #{lastTime:MM/dd/yyyy HH:mm:ss}# ORDER BY TimeStr desc";
+            }
 
             using var cmd = new OleDbCommand(sql, conn);
 
@@ -515,11 +527,59 @@ namespace WMS.Services.Service
 
                     WorkCode = reader["WorkCode"] == DBNull.Value
                         ? 0
-                        : Convert.ToInt32(reader["WorkCode"])
+                        : Convert.ToInt32(reader["WorkCode"]),
+                    UserFullCode = reader["UserFullCode"]?.ToString(),
+                    UserFullName = reader["UserFullName"]?.ToString()
                 });
             }
             await _dbcontext.CheckInOuts.AddRangeAsync(result);
             await _dbcontext.SaveChangesAsync();
+        }
+
+        public async Task<CommonResponseModel<PagingResponse<CheckInOut>>> SearchDataChamCong(SearchInOutRequest req)
+        {
+            CommonResponseModel<PagingResponse<CheckInOut>> res = new CommonResponseModel<PagingResponse<CheckInOut>>();
+            try {
+
+                DateTime fromDate = Convert.ToDateTime(req.FromDate).Date;
+
+                DateTime toDate = Convert.ToDateTime(req.ToDate)
+                    .Date
+                    .AddDays(1)
+                    .AddTicks(-1);
+
+                var query = _dbcontext.CheckInOuts.Where(x=>(x.UserFullCode == req.Code || String.IsNullOrEmpty(req.Code))
+                && x.TimeStr >= fromDate
+                && x.TimeStr <= toDate).AsQueryable();
+
+                var totalRecords = query.Count();
+
+                var users = await query
+                .Skip((req.PageIndex - 1) * req.PageSize)
+                .Take(req.PageSize)
+                .ToListAsync();
+
+                var data = _mapper.Map<List<CheckInOut>>(users);
+
+                var paging = new PagingResponse<CheckInOut>
+                {
+                    Data = data,
+                    TotalRecords = totalRecords,
+                    PageIndex = req.PageIndex,
+                    PageSize = req.PageSize
+                };
+
+                res.Message = "Thành công";
+                res.Status = "SUCCESS";
+                res.Data = paging;
+
+                return res;
+            }
+            catch (Exception ex) {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
         }
     }
 

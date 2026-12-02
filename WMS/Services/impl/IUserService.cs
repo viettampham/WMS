@@ -21,5 +21,7 @@ namespace WMS.Services.impl
         Task<CommonResponseModel<string>> ChangePasswordByAdmin(ChangePasswordByAdminRequest req);
 
         Task GetDataChamCong();
+
+        Task<CommonResponseModel<PagingResponse<CheckInOut>>> SearchDataChamCong(SearchInOutRequest req);
     }
 }

@@ -6,6 +6,10 @@ namespace WMS.Models;
 
 public partial class LienVietStorageContext : DbContext
 {
+    public LienVietStorageContext()
+    {
+    }
+
     public LienVietStorageContext(DbContextOptions<LienVietStorageContext> options)
         : base(options)
     {
@@ -67,6 +71,10 @@ public partial class LienVietStorageContext : DbContext
 
     public virtual DbSet<User> Users { get; set; }
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+#warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
+        => optionsBuilder.UseSqlServer("Server=localhost;Database=LienVietStorage;Trusted_Connection=True;TrustServerCertificate=True;");
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AggregatedCounter>(entity =>
@@ -74,8 +82,6 @@ public partial class LienVietStorageContext : DbContext
             entity.HasKey(e => e.Key).HasName("PK_HangFire_CounterAggregated");
 
             entity.ToTable("AggregatedCounter", "HangFire");
-
-            entity.HasIndex(e => e.ExpireAt, "IX_HangFire_AggregatedCounter_ExpireAt").HasFilter("([ExpireAt] IS NOT NULL)");
 
             entity.Property(e => e.Key).HasMaxLength(100);
             entity.Property(e => e.ExpireAt).HasColumnType("datetime");
@@ -114,16 +120,17 @@ public partial class LienVietStorageContext : DbContext
 
         modelBuilder.Entity<CheckInOut>(entity =>
         {
-            entity.HasKey(e => e.UserEnrollNumber);
+            entity.HasKey(e => e.TimeStr).HasName("PK_CheckInOut_1");
 
             entity.ToTable("CheckInOut");
 
-            entity.Property(e => e.UserEnrollNumber).ValueGeneratedNever();
+            entity.Property(e => e.TimeStr).HasColumnType("datetime");
             entity.Property(e => e.NewType).HasMaxLength(50);
             entity.Property(e => e.OriginType).HasMaxLength(10);
             entity.Property(e => e.Source).HasMaxLength(50);
             entity.Property(e => e.TimeDate).HasColumnType("datetime");
-            entity.Property(e => e.TimeStr).HasColumnType("datetime");
+            entity.Property(e => e.UserFullCode).HasMaxLength(10);
+            entity.Property(e => e.UserFullName).HasMaxLength(50);
         });
 
         modelBuilder.Entity<Cont>(entity =>
@@ -201,8 +208,6 @@ public partial class LienVietStorageContext : DbContext
 
             entity.ToTable("Hash", "HangFire");
 
-            entity.HasIndex(e => e.ExpireAt, "IX_HangFire_Hash_ExpireAt").HasFilter("([ExpireAt] IS NOT NULL)");
-
             entity.Property(e => e.Key).HasMaxLength(100);
             entity.Property(e => e.Field).HasMaxLength(100);
         });
@@ -212,10 +217,6 @@ public partial class LienVietStorageContext : DbContext
             entity.HasKey(e => e.Id).HasName("PK_HangFire_Job");
 
             entity.ToTable("Job", "HangFire");
-
-            entity.HasIndex(e => e.ExpireAt, "IX_HangFire_Job_ExpireAt").HasFilter("([ExpireAt] IS NOT NULL)");
-
-            entity.HasIndex(e => e.StateName, "IX_HangFire_Job_StateName").HasFilter("([StateName] IS NOT NULL)");
 
             entity.Property(e => e.CreatedAt).HasColumnType("datetime");
             entity.Property(e => e.ExpireAt).HasColumnType("datetime");
@@ -289,8 +290,6 @@ public partial class LienVietStorageContext : DbContext
             entity.HasKey(e => new { e.Key, e.Id }).HasName("PK_HangFire_List");
 
             entity.ToTable("List", "HangFire");
-
-            entity.HasIndex(e => e.ExpireAt, "IX_HangFire_List_ExpireAt").HasFilter("([ExpireAt] IS NOT NULL)");
 
             entity.Property(e => e.Key).HasMaxLength(100);
             entity.Property(e => e.Id).ValueGeneratedOnAdd();
@@ -368,8 +367,6 @@ public partial class LienVietStorageContext : DbContext
 
             entity.ToTable("Server", "HangFire");
 
-            entity.HasIndex(e => e.LastHeartbeat, "IX_HangFire_Server_LastHeartbeat");
-
             entity.Property(e => e.Id).HasMaxLength(200);
             entity.Property(e => e.LastHeartbeat).HasColumnType("datetime");
         });
@@ -379,10 +376,6 @@ public partial class LienVietStorageContext : DbContext
             entity.HasKey(e => new { e.Key, e.Value }).HasName("PK_HangFire_Set");
 
             entity.ToTable("Set", "HangFire");
-
-            entity.HasIndex(e => e.ExpireAt, "IX_HangFire_Set_ExpireAt").HasFilter("([ExpireAt] IS NOT NULL)");
-
-            entity.HasIndex(e => new { e.Key, e.Score }, "IX_HangFire_Set_Score");
 
             entity.Property(e => e.Key).HasMaxLength(100);
             entity.Property(e => e.Value).HasMaxLength(256);
@@ -394,8 +387,6 @@ public partial class LienVietStorageContext : DbContext
             entity.HasKey(e => new { e.JobId, e.Id }).HasName("PK_HangFire_State");
 
             entity.ToTable("State", "HangFire");
-
-            entity.HasIndex(e => e.CreatedAt, "IX_HangFire_State_CreatedAt");
 
             entity.Property(e => e.Id).ValueGeneratedOnAdd();
             entity.Property(e => e.CreatedAt).HasColumnType("datetime");

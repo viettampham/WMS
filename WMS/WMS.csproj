@@ -22,7 +22,7 @@
 			<PrivateAssets>all</PrivateAssets>
 		</PackageReference>
 		<PackageReference Include="Swashbuckle.AspNetCore" Version="8.0.2" />
-		<PackageReference Include="System.Data.OleDb" Version="11.0.0" />
+		<PackageReference Include="System.Data.OleDb" Version="8.0.0" />
 		<PackageReference Include="Xceed.Words.NET" Version="6.1.26464.8460" />
 	</ItemGroup>
 

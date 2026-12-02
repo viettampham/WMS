@@ -87,7 +87,7 @@ namespace WMS.Controllers
                     @"Provider=Microsoft.ACE.OLEDB.12.0;
             Data Source=D:\Tam\LVL\Proj\Db_ChamCong\WiseEyeOn39\WiseEyeOn39.mdb;
             Jet OLEDB:Database Password=12112009;";
-
+          
                 using var conn = new System.Data.OleDb.OleDbConnection(connStr);
 
                 conn.Open();
@@ -126,6 +126,12 @@ namespace WMS.Controllers
                     Detail = ex.InnerException?.Message
                 });
             }
+        }
+
+        [HttpPost("search-cham-cong")]
+        public async Task<IActionResult> SearchChamCong(SearchInOutRequest req) {
+            var res = await _userService.SearchDataChamCong(req);
+            return Ok(res);
         }
     }
 }
