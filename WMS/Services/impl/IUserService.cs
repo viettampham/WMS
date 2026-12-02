@@ -19,5 +19,7 @@ namespace WMS.Services.impl
         Task<CommonResponseModel<UserResponseModal>> GetQuanLyTT(GetQuanLyTrucTiepRequets req);
         Task<CommonResponseModel<string>> ChangePassword(ChangePasswordRequest req);
         Task<CommonResponseModel<string>> ChangePasswordByAdmin(ChangePasswordByAdminRequest req);
+
+        Task GetDataChamCong();
     }
 }

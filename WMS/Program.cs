@@ -5,6 +5,8 @@ using WMS.Models;
 using WMS.Models.Request;
 using WMS.Services.impl;
 using WMS.Services.Service;
+using Hangfire;
+using Hangfire.SqlServer;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,9 +23,19 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+//add hangfire
+builder.Services.AddHangfire(configuration =>
+    configuration
+        .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+        .UseSimpleAssemblyNameTypeSerializer()
+        .UseRecommendedSerializerSettings()
+        .UseSqlServerStorage(
+            builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddHangfireServer();
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-builder.Services.AddScoped<IUserService,UserService>();
+builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<IDeclareContService, DeclareContService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
@@ -44,9 +56,15 @@ builder.Services.AddCors(options =>
 });
 
 
-
 var app = builder.Build();
+app.UseHangfireDashboard("/hangfire");
 
+
+RecurringJob.AddOrUpdate<IUserService>(
+    "get-data-check-in-out",
+    service => service.GetDataChamCong(),
+    "*/20 * * * *"
+);
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

@@ -77,5 +77,29 @@ namespace WMS.Controllers
             var res = await _userService.GetQuanLyTT(req);
             return Ok(res);
         }
+
+        [HttpPost("sync-cham-cong")]
+        public async Task<IActionResult> SyncChamCong()
+        {
+            try
+            {
+                await _userService.GetDataChamCong();
+
+                return Ok(new
+                {
+                    Success = true,
+                    Message = "Đồng bộ chấm công thành công"
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new
+                {
+                    Success = false,
+                    Message = ex.Message,
+                    Detail = ex.InnerException?.Message
+                });
+            }
+        }
     }
 }

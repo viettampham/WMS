@@ -4,6 +4,7 @@ using BCrypt.Net;
 using DocumentFormat.OpenXml.Spreadsheet;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using System.Data.OleDb;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -26,7 +27,8 @@ namespace WMS.Services.Service
         private readonly ICurrentUserService _currentUserService;
 
         private readonly IMapper _mapper;
-        public UserService(LienVietStorageContext context, IMapper mapper, IConfiguration configuration, ICurrentUserService currentUserService) { 
+        public UserService(LienVietStorageContext context, IMapper mapper, IConfiguration configuration, ICurrentUserService currentUserService)
+        {
             _dbcontext = context;
             _mapper = mapper;
             _configuration = configuration;
@@ -36,9 +38,11 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<string>> AddUser(AddUserRequest request)
         {
             CommonResponseModel<string> res = new CommonResponseModel<string>();
-            try {
+            try
+            {
                 User targetU = _dbcontext.Users.Where(x => x.Cccd == request.CCCD).FirstOrDefault();
-                if (targetU != null) {
+                if (targetU != null)
+                {
                     res.Message = "Đã tồn tại account của người này, vui lòng kiểm tra lại";
                     res.Status = "ERROR";
                     return res;
@@ -56,7 +60,7 @@ namespace WMS.Services.Service
                 nu.Status = true;
                 nu.FailedLoginAttempts = 0;
                 nu.RoleLevel = request.RoleLevel;
-                nu.RoleName = await _dbcontext.Roles.Where(x=>x.RoleLevel == request.RoleLevel).Select(x=>x.Note).FirstOrDefaultAsync();
+                nu.RoleName = await _dbcontext.Roles.Where(x => x.RoleLevel == request.RoleLevel).Select(x => x.Note).FirstOrDefaultAsync();
                 nu.CreateAt = DateTime.Now;
                 nu.Cccd = request.CCCD;
                 nu.Gender = request.Gender;
@@ -77,7 +81,8 @@ namespace WMS.Services.Service
                 res.Status = "SUCCESS";
                 return res;
             }
-            catch (Exception ex) { 
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
@@ -91,7 +96,7 @@ namespace WMS.Services.Service
             try
             {
                 var query = _dbcontext.Users.Where(x => (x.UserName.Contains(req.UserName) || req.UserName == "")
-                && (x.FullName.Contains(req.FullName)|| req.FullName== "")
+                && (x.FullName.Contains(req.FullName) || req.FullName == "")
                 && (x.Address.Contains(req.Address) || req.Address == "")
                 && (x.Email.Contains(req.Email) || req.Email == "")
                 && (x.PhoneNumber.Contains(req.PhoneNumber) || req.PhoneNumber == "")
@@ -122,7 +127,8 @@ namespace WMS.Services.Service
                 return res;
             }
 
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
@@ -154,7 +160,8 @@ namespace WMS.Services.Service
                 User tnv = _dbcontext.Users.Where(x => x.UserName == request.UserName).FirstOrDefault();
                 if (tnv != null)
                 {
-                    if (tnv.Status == false) {
+                    if (tnv.Status == false)
+                    {
                         res.Message = "Tài khoản đã không còn hoạt động";
                         res.Status = "WARNING";
                         return res;
@@ -234,9 +241,11 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<string>> UpdateUser(UpdateUserRequest request)
         {
             CommonResponseModel<string> res = new CommonResponseModel<string>();
-            try {
+            try
+            {
                 User targetU = _dbcontext.Users.Where(x => x.Id == request.ID).FirstOrDefault();
-                if (targetU == null) {
+                if (targetU == null)
+                {
                     res.Message = "Không tìm được thông tin người dùng này";
                     res.Status = "ERROR";
                     return res;
@@ -270,7 +279,8 @@ namespace WMS.Services.Service
                 res.Status = "SUCCESS";
                 return res;
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
@@ -298,7 +308,9 @@ namespace WMS.Services.Service
                 res.Message = "Xóa thành công thông tin người dùng";
                 res.Status = "SUCCESS";
                 return res;
-            } catch (Exception ex) {
+            }
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
@@ -308,8 +320,10 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<RoleResponse>> GetRole()
         {
             CommonResponseModel<RoleResponse> res = new CommonResponseModel<RoleResponse>();
-            try {
-                List<RoleResponse> lst = await _dbcontext.Roles.Select(x => new RoleResponse{ 
+            try
+            {
+                List<RoleResponse> lst = await _dbcontext.Roles.Select(x => new RoleResponse
+                {
                     Id = x.Id,
                     RoleLevel = x.RoleLevel,
                     RoleName = x.RoleName,
@@ -321,7 +335,8 @@ namespace WMS.Services.Service
                 res.ListData = lst;
                 return res;
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
@@ -358,15 +373,18 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<string>> ChangePassword(ChangePasswordRequest req)
         {
             CommonResponseModel<string> res = new CommonResponseModel<string>();
-            try {
-                if (req.NewPass != req.ConfirmNewPass) {
+            try
+            {
+                if (req.NewPass != req.ConfirmNewPass)
+                {
                     res.Message = "Xác nhận lại mật khẩu";
                     res.Status = "WARNING";
                     return res;
                 }
-                
+
                 User u = await _dbcontext.Users.Where(x => x.CodeUser == req.CodeUser).FirstOrDefaultAsync();
-                if (!VerifyPassword(req.CurrentPass, u.PasswordHash)) {
+                if (!VerifyPassword(req.CurrentPass, u.PasswordHash))
+                {
                     res.Message = "Mật khẩu hiện tại không đúng";
                     res.Status = "ERROR";
                     return res;
@@ -380,7 +398,8 @@ namespace WMS.Services.Service
                 return res;
 
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
@@ -390,9 +409,11 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<string>> ChangePasswordByAdmin(ChangePasswordByAdminRequest req)
         {
             CommonResponseModel<string> res = new CommonResponseModel<string>();
-            try {
+            try
+            {
                 User u = await _dbcontext.Users.Where(x => x.CodeUser == req.CodeUser).FirstOrDefaultAsync();
-                if (u == null) {
+                if (u == null)
+                {
                     res.Message = "Không tồn tại thông tin người dùng " + req.CodeUser;
                     res.Status = "ERROR";
                     return res;
@@ -408,7 +429,8 @@ namespace WMS.Services.Service
                 res.Status = "SUCCESS";
                 return res;
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
@@ -425,7 +447,8 @@ namespace WMS.Services.Service
                 {
                     lstU = await _dbcontext.Users.Where(x => x.PhongBan == req.PhongBan && (x.RoleLevel == (int)ERoleUser.Supervisor || x.RoleLevel == (int)ERoleUser.Manager)).ToListAsync();
                 }
-                else if((ERoleUser)req.UserRoleLevel == ERoleUser.Supervisor) {
+                else if ((ERoleUser)req.UserRoleLevel == ERoleUser.Supervisor)
+                {
                     lstU = await _dbcontext.Users.Where(x => x.PhongBan == req.PhongBan && x.RoleLevel == (int)ERoleUser.Manager).ToListAsync();
                 }
 
@@ -442,6 +465,61 @@ namespace WMS.Services.Service
                 res.Status = "ERROR";
                 return res;
             }
+        }
+
+        public async Task GetDataChamCong()
+        {
+            PathConfig tpath = await _dbcontext.PathConfigs.Where(x => x.PathName == "DataChamCong").FirstOrDefaultAsync();
+            List<CheckInOut> result = new();
+
+            string connStr =
+            @"Provider=Microsoft.ACE.OLEDB.12.0;
+              Data Source=D:\Tam\LVL\Proj\Db_ChamCong\WiseEyeOn39\WiseEyeOn39.mdb;
+              Jet OLEDB:Database Password=12112009;";
+
+            using var conn = new OleDbConnection(connStr);
+
+            await conn.OpenAsync();
+
+            string sql = "SELECT top 100 * FROM CheckInOut order by TimeStr desc";
+
+            using var cmd = new OleDbCommand(sql, conn);
+
+            using var reader = await cmd.ExecuteReaderAsync();
+
+            while (await reader.ReadAsync())
+            {
+                result.Add(new CheckInOut
+                {
+                    UserEnrollNumber = reader["UserEnrollNumber"] == DBNull.Value
+                        ? 0
+                        : Convert.ToInt32(reader["UserEnrollNumber"]),
+
+                    TimeStr = reader["TimeStr"] == DBNull.Value
+                        ? DateTime.MinValue
+                        : Convert.ToDateTime(reader["TimeStr"]),
+
+                    TimeDate = reader["TimeDate"] == DBNull.Value
+                        ? DateTime.MinValue
+                        : Convert.ToDateTime(reader["TimeDate"]),
+
+                    OriginType = reader["OriginType"]?.ToString(),
+
+                    NewType = reader["NewType"]?.ToString(),
+
+                    Source = reader["Source"]?.ToString(),
+
+                    MachineNo = reader["MachineNo"] == DBNull.Value
+                        ? 0
+                        : Convert.ToInt32(reader["MachineNo"]),
+
+                    WorkCode = reader["WorkCode"] == DBNull.Value
+                        ? 0
+                        : Convert.ToInt32(reader["WorkCode"])
+                });
+            }
+            await _dbcontext.CheckInOuts.AddRangeAsync(result);
+            await _dbcontext.SaveChangesAsync();
         }
     }
 
