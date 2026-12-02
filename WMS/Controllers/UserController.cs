@@ -78,6 +78,32 @@ namespace WMS.Controllers
             return Ok(res);
         }
 
+        [HttpGet("test-access")]
+        public IActionResult TestAccess()
+        {
+            try
+            {
+                string connStr =
+                    @"Provider=Microsoft.ACE.OLEDB.12.0;
+            Data Source=D:\Tam\LVL\Proj\Db_ChamCong\WiseEyeOn39\WiseEyeOn39.mdb;
+            Jet OLEDB:Database Password=12112009;";
+
+                using var conn = new System.Data.OleDb.OleDbConnection(connStr);
+
+                conn.Open();
+
+                return Ok("Connected");
+            }
+            catch (Exception ex)
+            {
+                return Ok(new
+                {
+                    ex.Message,
+                    ex.StackTrace
+                });
+            }
+        }
+
         [HttpPost("sync-cham-cong")]
         public async Task<IActionResult> SyncChamCong()
         {
