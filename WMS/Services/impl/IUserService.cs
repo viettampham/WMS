@@ -1,4 +1,5 @@
 ﻿using WMS.Models;
+using WMS.Models.Request.RegisForLunch;
 using WMS.Models.Request.User;
 using WMS.Models.Response.Common;
 using WMS.Models.Response.Role;
@@ -23,5 +24,16 @@ namespace WMS.Services.impl
         Task GetDataChamCong();
 
         Task<CommonResponseModel<PagingResponse<CheckInOut>>> SearchDataChamCong(SearchInOutRequest req);
+
+        Task<CommonResponseModel<string>> RegisForLunch(RegisForLunchRequest req);
+
+        Task<CommonResponseModel<string>> ImportListLunchDetail(IFormFile file, int IdRegis, string CodeUser);
+
+        Task<CommonResponseModel<PagingResponse<RegisForLunch>>> GetPagingRegisForLunch(GetRegisForLunchRequest req);
+
+        Task<CommonResponseModel<PagingResponse<RegisForLunchDetail>>> GetPagingRegisForLunchDetail(GetRegisForLunchDetail req);
+
+        Task<CommonResponseModel<PagingResponse<RegisForLunchDetail>>> GetDsDiemDanhAnTrua(GetDsDiemDanhRequest req);
+
     }
 }

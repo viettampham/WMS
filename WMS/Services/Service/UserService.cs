@@ -4,12 +4,14 @@ using BCrypt.Net;
 using DocumentFormat.OpenXml.Spreadsheet;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using OfficeOpenXml;
 using System.Data.OleDb;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using WMS.Models;
 using WMS.Models.Enum;
+using WMS.Models.Request.RegisForLunch;
 using WMS.Models.Request.User;
 using WMS.Models.Response.Common;
 using WMS.Models.Response.Role;
@@ -539,7 +541,8 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<PagingResponse<CheckInOut>>> SearchDataChamCong(SearchInOutRequest req)
         {
             CommonResponseModel<PagingResponse<CheckInOut>> res = new CommonResponseModel<PagingResponse<CheckInOut>>();
-            try {
+            try
+            {
 
                 DateTime fromDate = Convert.ToDateTime(req.FromDate).Date;
 
@@ -548,7 +551,7 @@ namespace WMS.Services.Service
                     .AddDays(1)
                     .AddTicks(-1);
 
-                var query = _dbcontext.CheckInOuts.Where(x=>(x.UserFullCode == req.Code || String.IsNullOrEmpty(req.Code))
+                var query = _dbcontext.CheckInOuts.Where(x => (x.UserFullCode == req.Code || String.IsNullOrEmpty(req.Code))
                 && x.TimeStr >= fromDate
                 && x.TimeStr <= toDate).AsQueryable();
 
@@ -575,7 +578,226 @@ namespace WMS.Services.Service
 
                 return res;
             }
+            catch (Exception ex)
+            {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<string>> RegisForLunch(RegisForLunchRequest req)
+        {
+            CommonResponseModel<string> res = new CommonResponseModel<string>();
+            try
+            {
+                DateTime deadline = req.DateRegis
+                .ToDateTime(TimeOnly.MinValue)
+                .AddDays(-1)
+                .AddHours(20);
+
+                if (DateTime.Now > deadline)
+                {
+                    res.Status = "WARNING";
+                    res.Message = $"Đã quá thời hạn đăng ký. Vui lòng đăng ký trước 20:00 ngày {deadline:dd/MM/yyyy}.";
+                    return res;
+                }
+                RegisForLunch tget = await _dbcontext.RegisForLunches.Where(x => x.Department == req.Department && x.DateRegis == req.DateRegis).FirstOrDefaultAsync();
+                if (tget != null)
+                {
+                    res.Message = "Phòng ban đã đăng ký rồi, không đăng ký lại";
+                    res.Status = "WARNING";
+                    return res;
+                }
+
+                RegisForLunch ni = new RegisForLunch();
+                ni.DateRegis = req.DateRegis;
+                ni.Department = req.Department;
+                ni.Quantity = req.Quantity;
+                ni.Status = "Phát hành";
+                ni.CreateBy = req.CodeUser;
+                ni.CreateDate = DateTime.Now;
+                await _dbcontext.RegisForLunches.AddAsync(ni);
+                await _dbcontext.SaveChangesAsync();
+
+                res.Message = "Đăng ký ăn trưa thành công";
+                res.Status = "SUCCESS";
+                return res;
+            }
+            catch (Exception ex)
+            {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+        public async Task<CommonResponseModel<string>> ImportListLunchDetail(IFormFile file, int IdRegis, string CodeUser)
+        {
+            CommonResponseModel<string> res = new();
+
+            try
+            {
+                if (file == null || file.Length == 0)
+                {
+                    res.Status = "WARNING";
+                    res.Message = "Vui lòng chọn file.";
+                    return res;
+                }
+                ExcelPackage.License.SetNonCommercialOrganization("LienViet");
+
+                using var stream = new MemoryStream();
+                await file.CopyToAsync(stream);
+
+                using var package = new ExcelPackage(stream);
+
+                var worksheet = package.Workbook.Worksheets[0];
+                int rowCount = worksheet.Dimension.Rows;
+
+                List<RegisForLunchDetail> lst = new List<RegisForLunchDetail>();
+
+
+                for (int row = 2; row <= rowCount; row++) // bỏ qua header
+                {
+                    string department = worksheet.Cells[row, 2].Text;
+                    string employeeCode = worksheet.Cells[row,3].Text;
+                    string employeeName = worksheet.Cells[row, 4].Text;
+                    string note = worksheet.Cells[row, 5].Text;
+                    RegisForLunchDetail ni = new RegisForLunchDetail();
+                    ni.IdRegis = IdRegis;
+                    ni.Code = employeeCode;
+                    ni.FullName = employeeName;
+                    ni.Status = "Chưa check";
+                    ni.Note = note;
+                    ni.ImportBy = CodeUser;
+                    ni.ImportDate = DateTime.Now;
+                    lst.Add(ni);
+                }
+
+                await _dbcontext.RegisForLunchDetails.AddRangeAsync(lst);
+                await _dbcontext.SaveChangesAsync();
+
+                res.Status = "SUCCESS";
+                res.Message = "Import thành công danh sách ăn trưa";
+            }
+            catch (Exception ex)
+            {
+                res.Status = "ERROR";
+                res.Message = ex.Message;
+            }
+
+            return res;
+        }
+
+        public async Task<CommonResponseModel<PagingResponse<RegisForLunch>>> GetPagingRegisForLunch(GetRegisForLunchRequest req)
+        {
+            CommonResponseModel<PagingResponse<RegisForLunch>> res = new CommonResponseModel<PagingResponse<RegisForLunch>>();
+            try
+            {
+                var query = _dbcontext.RegisForLunches.Where(x => (x.Department == req.Department || req.Department == "") && x.DateRegis == req.DateRegis).AsQueryable();
+
+                var totalRecords = query.Count();
+
+                var users = await query
+                .Skip((req.PageIndex - 1) * req.PageSize)
+                .Take(req.PageSize)
+                .ToListAsync();
+
+                var data = _mapper.Map<List<RegisForLunch>>(users);
+
+                var paging = new PagingResponse<RegisForLunch>
+                {
+                    Data = data,
+                    TotalRecords = totalRecords,
+                    PageIndex = req.PageIndex,
+                    PageSize = req.PageSize
+                };
+
+                res.Message = "Thành công";
+                res.Status = "SUCCESS";
+                res.Data = paging;
+
+                return res;
+            }
             catch (Exception ex) {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<PagingResponse<RegisForLunchDetail>>> GetPagingRegisForLunchDetail(GetRegisForLunchDetail req)
+        {
+            CommonResponseModel<PagingResponse<RegisForLunchDetail>> res = new CommonResponseModel<PagingResponse<RegisForLunchDetail>>();
+            try
+            {
+                var query = _dbcontext.RegisForLunchDetails.Where(x => (x.IdRegis == req.IdRegis)).AsQueryable();
+
+                var totalRecords = query.Count();
+
+                var users = await query
+                .Skip((req.PageIndex - 1) * req.PageSize)
+                .Take(req.PageSize)
+                .ToListAsync();
+
+                var data = _mapper.Map<List<RegisForLunchDetail>>(users);
+
+                var paging = new PagingResponse<RegisForLunchDetail>
+                {
+                    Data = data,
+                    TotalRecords = totalRecords,
+                    PageIndex = req.PageIndex,
+                    PageSize = req.PageSize
+                };
+
+                res.Message = "Thành công";
+                res.Status = "SUCCESS";
+                res.Data = paging;
+
+                return res;
+            }
+            catch (Exception ex)
+            {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<PagingResponse<RegisForLunchDetail>>> GetDsDiemDanhAnTrua(GetDsDiemDanhRequest req)
+        {
+            CommonResponseModel<PagingResponse<RegisForLunchDetail>> res = new CommonResponseModel<PagingResponse<RegisForLunchDetail>>();
+            try
+            {
+                List<int> lstId = await _dbcontext.RegisForLunches.Where(x => x.DateRegis == req.DateRegis && (x.Department == req.Department || String.IsNullOrEmpty(req.Department))).Select(x => x.Id).ToListAsync();
+
+                var query = _dbcontext.RegisForLunchDetails.Where(x => lstId.Contains(x.IdRegis) && (x.FullName == req.FullName || req.FullName == "")).AsQueryable();
+                Console.WriteLine($"Request date: {req.DateRegis}");
+
+                var totalRecords = query.Count();
+
+                var users = await query
+                .Skip((req.PageIndex - 1) * req.PageSize)
+                .Take(req.PageSize)
+                .ToListAsync();
+
+                var data = _mapper.Map<List<RegisForLunchDetail>>(users);
+
+                var paging = new PagingResponse<RegisForLunchDetail>
+                {
+                    Data = data,
+                    TotalRecords = totalRecords,
+                    PageIndex = req.PageIndex,
+                    PageSize = req.PageSize
+                };
+
+                res.Message = "Thành công";
+                res.Status = "SUCCESS";
+                res.Data = paging;
+
+                return res;
+            }
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;

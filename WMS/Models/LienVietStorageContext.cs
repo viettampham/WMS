@@ -6,10 +6,6 @@ namespace WMS.Models;
 
 public partial class LienVietStorageContext : DbContext
 {
-    public LienVietStorageContext()
-    {
-    }
-
     public LienVietStorageContext(DbContextOptions<LienVietStorageContext> options)
         : base(options)
     {
@@ -59,6 +55,10 @@ public partial class LienVietStorageContext : DbContext
 
     public virtual DbSet<PathConfig> PathConfigs { get; set; }
 
+    public virtual DbSet<RegisForLunch> RegisForLunches { get; set; }
+
+    public virtual DbSet<RegisForLunchDetail> RegisForLunchDetails { get; set; }
+
     public virtual DbSet<Role> Roles { get; set; }
 
     public virtual DbSet<Schema> Schemas { get; set; }
@@ -70,10 +70,6 @@ public partial class LienVietStorageContext : DbContext
     public virtual DbSet<State> States { get; set; }
 
     public virtual DbSet<User> Users { get; set; }
-
-    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-#warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
-        => optionsBuilder.UseSqlServer("Server=localhost;Database=LienVietStorage;Trusted_Connection=True;TrustServerCertificate=True;");
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -336,6 +332,31 @@ public partial class LienVietStorageContext : DbContext
             entity.Property(e => e.Id).HasColumnName("ID");
             entity.Property(e => e.PathLocation).HasMaxLength(300);
             entity.Property(e => e.PathName).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<RegisForLunch>(entity =>
+        {
+            entity.ToTable("RegisForLunch");
+
+            entity.Property(e => e.CreateBy).HasMaxLength(50);
+            entity.Property(e => e.CreateDate).HasColumnType("datetime");
+            entity.Property(e => e.Department).HasMaxLength(50);
+            entity.Property(e => e.Note).HasMaxLength(100);
+            entity.Property(e => e.Status).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<RegisForLunchDetail>(entity =>
+        {
+            entity.ToTable("RegisForLunchDetail");
+
+            entity.Property(e => e.Code).HasMaxLength(10);
+            entity.Property(e => e.FullName).HasMaxLength(50);
+            entity.Property(e => e.ImportBy)
+                .HasMaxLength(10)
+                .IsFixedLength();
+            entity.Property(e => e.ImportDate).HasColumnType("datetime");
+            entity.Property(e => e.Note).HasMaxLength(50);
+            entity.Property(e => e.Status).HasMaxLength(50);
         });
 
         modelBuilder.Entity<Role>(entity =>

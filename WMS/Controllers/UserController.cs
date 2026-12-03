@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using WMS.Models.Request.RegisForLunch;
 using WMS.Models.Request.User;
 using WMS.Services.impl;
 using WMS.Services.Service;
@@ -131,6 +132,46 @@ namespace WMS.Controllers
         [HttpPost("search-cham-cong")]
         public async Task<IActionResult> SearchChamCong(SearchInOutRequest req) {
             var res = await _userService.SearchDataChamCong(req);
+            return Ok(res);
+        }
+
+
+
+        [HttpPost("import-lunch-detail")]
+        public async Task<IActionResult> ImportLunchDetail(IFormFile file, int IdRegis, string CodeUser)
+        {
+            var result = await _userService.ImportListLunchDetail(file, IdRegis, CodeUser);
+            return Ok(result);
+        }
+
+        [HttpPost("regis-for-lunch")]
+        public async Task<IActionResult> RegisForLunch(RegisForLunchRequest req) {
+            var res = await _userService.RegisForLunch(req);
+            return Ok(res);
+        }
+
+        [HttpPost("import-data-lunch")]
+        public async Task<IActionResult> ImportListLunchDetail(IFormFile file, int IdRegis, string CodeUser) {
+            var res = await _userService.ImportListLunchDetail(file, IdRegis, CodeUser);
+            return Ok(res);
+        }
+
+        [HttpPost("get-paging-RegisForLunch")]
+        public async Task<IActionResult> GetPagingRegisForLunch(GetRegisForLunchRequest req) {
+            var res = await _userService.GetPagingRegisForLunch(req);
+            return Ok(res);
+        }
+
+        [HttpPost("get-paging-RegisForLunchDetail")]
+        public async Task<IActionResult> GetPagingRegisForLunchDetail(GetRegisForLunchDetail req)
+        {
+            var res = await _userService.GetPagingRegisForLunchDetail(req);
+            return Ok(res);
+        }
+
+        [HttpPost("get-paging-ds-diem-danh-an-trua")]
+        public async Task<IActionResult> GetpagingDsDiemDanhAnTrua(GetDsDiemDanhRequest req) {
+            var res = await _userService.GetDsDiemDanhAnTrua(req);
             return Ok(res);
         }
     }
