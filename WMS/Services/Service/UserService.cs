@@ -631,13 +631,13 @@ namespace WMS.Services.Service
                 return res;
             }
         }
-        public async Task<CommonResponseModel<string>> ImportListLunchDetail(IFormFile file, int IdRegis, string CodeUser)
+        public async Task<CommonResponseModel<string>> ImportListLunchDetail(ImportLunchRequest req)
         {
             CommonResponseModel<string> res = new();
 
             try
             {
-                if (file == null || file.Length == 0)
+                if (req.File == null || req.File.Length == 0)
                 {
                     res.Status = "WARNING";
                     res.Message = "Vui lòng chọn file.";
@@ -646,7 +646,7 @@ namespace WMS.Services.Service
                 ExcelPackage.License.SetNonCommercialOrganization("LienViet");
 
                 using var stream = new MemoryStream();
-                await file.CopyToAsync(stream);
+                await req.File.CopyToAsync(stream);
 
                 using var package = new ExcelPackage(stream);
 
@@ -663,12 +663,12 @@ namespace WMS.Services.Service
                     string employeeName = worksheet.Cells[row, 4].Text;
                     string note = worksheet.Cells[row, 5].Text;
                     RegisForLunchDetail ni = new RegisForLunchDetail();
-                    ni.IdRegis = IdRegis;
+                    ni.IdRegis = req.IdRegis;
                     ni.Code = employeeCode;
                     ni.FullName = employeeName;
                     ni.Status = "Chưa check";
                     ni.Note = note;
-                    ni.ImportBy = CodeUser;
+                    ni.ImportBy = req.CodeUser;
                     ni.ImportDate = DateTime.Now;
                     lst.Add(ni);
                 }
@@ -770,7 +770,8 @@ namespace WMS.Services.Service
             {
                 List<int> lstId = await _dbcontext.RegisForLunches.Where(x => x.DateRegis == req.DateRegis && (x.Department == req.Department || String.IsNullOrEmpty(req.Department))).Select(x => x.Id).ToListAsync();
 
-                var query = _dbcontext.RegisForLunchDetails.Where(x => lstId.Contains(x.IdRegis) && (x.FullName == req.FullName || req.FullName == "")).AsQueryable();
+                var query = _dbcontext.RegisForLunchDetails
+                    .Where(x => lstId.Contains(x.IdRegis) && (x.Status == req.Status || String.IsNullOrEmpty(req.Status)) && (x.FullName == req.FullName || String.IsNullOrEmpty(req.FullName))).AsQueryable();
                 Console.WriteLine($"Request date: {req.DateRegis}");
 
                 var totalRecords = query.Count();
@@ -798,6 +799,46 @@ namespace WMS.Services.Service
             }
             catch (Exception ex)
             {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<RegisForLunchDetail>> GetDetailLunchById(GetDetailRequest req)
+        {
+            CommonResponseModel<RegisForLunchDetail> res = new CommonResponseModel<RegisForLunchDetail>();
+            try {
+                List<RegisForLunchDetail> lst = await _dbcontext.RegisForLunchDetails.Where(x => x.IdRegis == req.Id).ToListAsync();
+                res.Message = "Thành công";
+                res.Status = "SUCCESS";
+                res.ListData = lst;
+                return res;
+            }
+            catch (Exception ex) {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<string>> XacNhanAnTrua(XacNhanAnTrua req)
+        {
+            CommonResponseModel<string> res = new CommonResponseModel<string>();
+            try {
+                List<RegisForLunchDetail> lst = await _dbcontext.RegisForLunchDetails.Where(x => req.LstId.Contains(x.Id)).ToListAsync();
+
+                lst.ForEach(x =>
+                {
+                    x.Status = "Đã check";
+                });
+
+                await _dbcontext.SaveChangesAsync();
+                res.Message = "Xác nhận thành công";
+                res.Status = "SUCCESS";
+                return res;
+            }
+            catch (Exception ex) {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;

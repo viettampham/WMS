@@ -27,13 +27,16 @@ namespace WMS.Services.impl
 
         Task<CommonResponseModel<string>> RegisForLunch(RegisForLunchRequest req);
 
-        Task<CommonResponseModel<string>> ImportListLunchDetail(IFormFile file, int IdRegis, string CodeUser);
+        Task<CommonResponseModel<string>> ImportListLunchDetail(ImportLunchRequest req);
 
         Task<CommonResponseModel<PagingResponse<RegisForLunch>>> GetPagingRegisForLunch(GetRegisForLunchRequest req);
 
         Task<CommonResponseModel<PagingResponse<RegisForLunchDetail>>> GetPagingRegisForLunchDetail(GetRegisForLunchDetail req);
 
         Task<CommonResponseModel<PagingResponse<RegisForLunchDetail>>> GetDsDiemDanhAnTrua(GetDsDiemDanhRequest req);
+
+        Task<CommonResponseModel<RegisForLunchDetail>> GetDetailLunchById(GetDetailRequest req);
+        Task<CommonResponseModel<string>> XacNhanAnTrua(XacNhanAnTrua req);
 
     }
 }

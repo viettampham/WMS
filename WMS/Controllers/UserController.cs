@@ -137,22 +137,16 @@ namespace WMS.Controllers
 
 
 
-        [HttpPost("import-lunch-detail")]
-        public async Task<IActionResult> ImportLunchDetail(IFormFile file, int IdRegis, string CodeUser)
+        [HttpPost("import-data-lunch")]
+        public async Task<IActionResult> ImportLunchDetail(ImportLunchRequest req)
         {
-            var result = await _userService.ImportListLunchDetail(file, IdRegis, CodeUser);
+            var result = await _userService.ImportListLunchDetail(req);
             return Ok(result);
         }
 
         [HttpPost("regis-for-lunch")]
         public async Task<IActionResult> RegisForLunch(RegisForLunchRequest req) {
             var res = await _userService.RegisForLunch(req);
-            return Ok(res);
-        }
-
-        [HttpPost("import-data-lunch")]
-        public async Task<IActionResult> ImportListLunchDetail(IFormFile file, int IdRegis, string CodeUser) {
-            var res = await _userService.ImportListLunchDetail(file, IdRegis, CodeUser);
             return Ok(res);
         }
 
@@ -172,6 +166,18 @@ namespace WMS.Controllers
         [HttpPost("get-paging-ds-diem-danh-an-trua")]
         public async Task<IActionResult> GetpagingDsDiemDanhAnTrua(GetDsDiemDanhRequest req) {
             var res = await _userService.GetDsDiemDanhAnTrua(req);
+            return Ok(res);
+        }
+
+        [HttpPost("get-regis-detail-by-id")]
+        public async Task<IActionResult> GetDetailLunchById( GetDetailRequest req){
+            var res = await _userService.GetDetailLunchById(req);
+            return Ok(res);
+        }
+
+        [HttpPost("xac-nhan-an-trua")]
+        public async Task<IActionResult> XacNhanAnTrua(XacNhanAnTrua req) { 
+            var res = await _userService.XacNhanAnTrua(req);
             return Ok(res);
         }
     }
