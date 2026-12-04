@@ -673,19 +673,38 @@ namespace WMS.Services.Service
                     lst.Add(ni);
                 }
 
+                List<RegisForLunchDetail> lstExist = await _dbcontext.RegisForLunchDetails.Where(x => x.IdRegis == req.IdRegis).ToListAsync();
+
+                User u = await _dbcontext.Users.Where(x => x.CodeUser == req.CodeUser).FirstOrDefaultAsync();
+
+
+                if (lstExist.Count > 0) {
+                    if (u.RoleLevel == 1 || (u.PhongBan == "Hành chính nhân sự" || u.PhongBan == "Ban giám đốc"))
+                    {
+                        
+                    }
+                    else {
+                        res.Message = "Đã import file từ trước, không thể import lại. Liên hệ IT để hỗ trợ";
+                        res.Status = "WARNING";
+                        return res;
+                    }
+                }
+
+                _dbcontext.RegisForLunchDetails.RemoveRange(lstExist);
+
                 await _dbcontext.RegisForLunchDetails.AddRangeAsync(lst);
                 await _dbcontext.SaveChangesAsync();
 
                 res.Status = "SUCCESS";
                 res.Message = "Import thành công danh sách ăn trưa";
+                return res;
             }
             catch (Exception ex)
             {
                 res.Status = "ERROR";
                 res.Message = ex.Message;
+                return res;
             }
-
-            return res;
         }
 
         public async Task<CommonResponseModel<PagingResponse<RegisForLunch>>> GetPagingRegisForLunch(GetRegisForLunchRequest req)
