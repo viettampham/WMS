@@ -63,7 +63,15 @@ app.UseHangfireDashboard("/hangfire");
 RecurringJob.AddOrUpdate<IUserService>(
     "get-data-check-in-out",
     service => service.GetDataChamCong(),
-    "*/20 * * * *"
+    "*/50 * * * *",
+    TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time")
+);
+
+RecurringJob.AddOrUpdate<IUserService>(
+    "auto-regis-lunch",
+    service => service.AutoRegisLunch(),
+    "0 20 * * *",
+    TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time")
 );
 
 // Configure the HTTP request pipeline.

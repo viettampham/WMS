@@ -38,5 +38,7 @@ namespace WMS.Services.impl
         Task<CommonResponseModel<RegisForLunchDetail>> GetDetailLunchById(GetDetailRequest req);
         Task<CommonResponseModel<string>> XacNhanAnTrua(XacNhanAnTrua req);
 
+        Task<CommonResponseModel<string>> AutoRegisLunch();
+
     }
 }

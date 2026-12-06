@@ -589,6 +589,7 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<string>> RegisForLunch(RegisForLunchRequest req)
         {
             CommonResponseModel<string> res = new CommonResponseModel<string>();
+            var transaction = await _dbcontext.Database.BeginTransactionAsync();
             try
             {
                 DateTime deadline = req.DateRegis
@@ -602,23 +603,70 @@ namespace WMS.Services.Service
                     res.Message = $"Đã quá thời hạn đăng ký. Vui lòng đăng ký trước 20:00 ngày {deadline:dd/MM/yyyy}.";
                     return res;
                 }
-                RegisForLunch tget = await _dbcontext.RegisForLunches.Where(x => x.Department == req.Department && x.DateRegis == req.DateRegis).FirstOrDefaultAsync();
-                if (tget != null)
-                {
-                    res.Message = "Phòng ban đã đăng ký rồi, không đăng ký lại";
-                    res.Status = "WARNING";
-                    return res;
+
+                RegisForLunch newi = new RegisForLunch();
+                newi.DateRegis = req.DateRegis;
+                newi.Department = req.Department;
+                newi.CreateBy = req.CodeUser;
+                newi.CreateDate = DateTime.Now;
+                await _dbcontext.RegisForLunches.AddAsync(newi);
+                await _dbcontext.SaveChangesAsync();
+
+                AutoCreateLunch tg = await _dbcontext.AutoCreateLunches.Where(x => x.DateLunch == req.DateRegis).FirstOrDefaultAsync();
+                if (tg == null) {
+                    List<User> lstUsr = await _dbcontext.Users.Where(x => x.RoleLevel != 1 && x.Status == true).ToListAsync(); // không lấy super admin
+                    AutoCreateLunch at = new AutoCreateLunch();
+                    at.DateLunch = DateOnly.FromDateTime(DateTime.Now.AddDays(1));
+                    at.CreateTime = DateTime.Now;
+                    at.Quantity = lstUsr.Count();
+
+                    await _dbcontext.AutoCreateLunches.AddAsync(at);
+                    await _dbcontext.SaveChangesAsync();
+
+                    List<RegisForLunchDetail> lstRegis = new List<RegisForLunchDetail>();
+                    lstUsr.ForEach(usr =>
+                    {
+                        RegisForLunchDetail item = new RegisForLunchDetail();
+                        item.IdRegis = at.Id;
+                        item.Code = usr.CodeUser;
+                        item.FullName = usr.FullName;
+                        item.Status = "Ăn cơm trưa";
+                        item.ImportBy = "Admin";
+                        item.ImportDate = DateTime.Now;
+                        lstRegis.Add(item);
+                    });
+                    await _dbcontext.RegisForLunchDetails.AddRangeAsync(lstRegis);
+                    await _dbcontext.SaveChangesAsync();
+                    tg = await _dbcontext.AutoCreateLunches.Where(x => x.DateLunch == req.DateRegis).FirstOrDefaultAsync();
                 }
 
-                RegisForLunch ni = new RegisForLunch();
-                ni.DateRegis = req.DateRegis;
-                ni.Department = req.Department;
-                ni.Quantity = req.Quantity;
-                ni.Status = "Phát hành";
-                ni.CreateBy = req.CodeUser;
-                ni.CreateDate = DateTime.Now;
-                await _dbcontext.RegisForLunches.AddAsync(ni);
+                ExcelPackage.License.SetNonCommercialOrganization("LienViet");
+
+                using var stream = new MemoryStream();
+                await req.File.CopyToAsync(stream);
+
+                using var package = new ExcelPackage(stream);
+
+                var worksheet = package.Workbook.Worksheets[0];
+                int rowCount = worksheet.Dimension.Rows;
+
+                for (int row = 2; row <= rowCount; row++) // bỏ qua header
+                {
+                    string department = worksheet.Cells[row, 2].Text;
+                    string employeeCode = worksheet.Cells[row, 3].Text;
+                    string employeeName = worksheet.Cells[row, 4].Text;
+                    string note = worksheet.Cells[row, 5].Text;
+                    RegisForLunchDetail tget = await _dbcontext.RegisForLunchDetails.Where(x => x.Code == employeeCode && x.IdRegis == tg.Id).FirstOrDefaultAsync();
+                    if (tget != null) {
+                        tget.Status = "Không đăng ký";
+                        tget.ImportBy = req.CodeUser;
+                        tget.ImportDate = DateTime.Now;
+                        tget.IdImportFile = newi.Id;
+                    }
+                }
+
                 await _dbcontext.SaveChangesAsync();
+                await transaction.CommitAsync();
 
                 res.Message = "Đăng ký ăn trưa thành công";
                 res.Status = "SUCCESS";
@@ -626,6 +674,7 @@ namespace WMS.Services.Service
             }
             catch (Exception ex)
             {
+                await transaction.RollbackAsync();
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
@@ -787,7 +836,7 @@ namespace WMS.Services.Service
             CommonResponseModel<PagingResponse<RegisForLunchDetail>> res = new CommonResponseModel<PagingResponse<RegisForLunchDetail>>();
             try
             {
-                List<int> lstId = await _dbcontext.RegisForLunches.Where(x => x.DateRegis == req.DateRegis && (x.Department == req.Department || String.IsNullOrEmpty(req.Department))).Select(x => x.Id).ToListAsync();
+                List<int> lstId = await _dbcontext.AutoCreateLunches.Where(x => x.DateLunch == req.DateRegis).Select(x => x.Id).ToListAsync();
 
                 var query = _dbcontext.RegisForLunchDetails
                     .Where(x => lstId.Contains(x.IdRegis) && (x.Status == req.Status || String.IsNullOrEmpty(req.Status)) && (x.FullName == req.FullName || String.IsNullOrEmpty(req.FullName))).AsQueryable();
@@ -828,7 +877,7 @@ namespace WMS.Services.Service
         {
             CommonResponseModel<RegisForLunchDetail> res = new CommonResponseModel<RegisForLunchDetail>();
             try {
-                List<RegisForLunchDetail> lst = await _dbcontext.RegisForLunchDetails.Where(x => x.IdRegis == req.Id).ToListAsync();
+                List<RegisForLunchDetail> lst = await _dbcontext.RegisForLunchDetails.Where(x => x.IdImportFile == req.Id).ToListAsync();
                 res.Message = "Thành công";
                 res.Status = "SUCCESS";
                 res.ListData = lst;
@@ -858,6 +907,57 @@ namespace WMS.Services.Service
                 return res;
             }
             catch (Exception ex) {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<string>> AutoRegisLunch()
+        {
+            CommonResponseModel<string> res = new CommonResponseModel<string>();
+            var transaction = await _dbcontext.Database.BeginTransactionAsync();
+            try
+            {
+                DateOnly dateLunch = DateOnly.FromDateTime(DateTime.Now.AddDays(1));
+                AutoCreateLunch tget = await _dbcontext.AutoCreateLunches.Where(x => x.DateLunch == dateLunch).FirstOrDefaultAsync();
+                if (tget != null) {
+                    res.Message = "Đã đăng ký từ trước";
+                    res.Status = "WARNING";
+                    return res;
+                }
+
+                List<User> lstUsr = await _dbcontext.Users.Where(x => x.RoleLevel != 1 && x.Status == true).ToListAsync(); // không lấy super admin
+                AutoCreateLunch at = new AutoCreateLunch();
+                at.DateLunch = DateOnly.FromDateTime(DateTime.Now.AddDays(1));
+                at.CreateTime = DateTime.Now;
+                at.Quantity = lstUsr.Count();
+
+                await _dbcontext.AutoCreateLunches.AddAsync(at);
+                await _dbcontext.SaveChangesAsync();
+
+                List<RegisForLunchDetail> lstRegis = new List<RegisForLunchDetail>();
+                lstUsr.ForEach(usr =>
+                {
+                    RegisForLunchDetail item = new RegisForLunchDetail();
+                    item.IdRegis = at.Id;
+                    item.Code = usr.CodeUser;
+                    item.FullName = usr.FullName;
+                    item.Status = "Ăn cơm trưa";
+                    item.ImportBy = "Admin";
+                    item.ImportDate = DateTime.Now;
+                    lstRegis.Add(item);
+                });
+                await _dbcontext.RegisForLunchDetails.AddRangeAsync(lstRegis);
+                await _dbcontext.SaveChangesAsync();
+                transaction.Commit();
+                res.Message = "Đăng ký tự động thành công";
+                res.Status = "SUCCESS";
+                return res;
+            }
+            catch (Exception ex)
+            {
+                transaction.Rollback();
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
