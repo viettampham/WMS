@@ -35,6 +35,8 @@ namespace WMS.Services.impl
 
         Task<CommonResponseModel<PagingResponse<RegisForLunchDetail>>> GetDsDiemDanhAnTrua(GetDsDiemDanhRequest req);
 
+        Task<CommonResponseModel<DataCountLunchDetail>> GetDataCountLunchDetail(GetDataCountLunchDetailReq req);
+
         Task<CommonResponseModel<RegisForLunchDetail>> GetDetailLunchById(GetDetailRequest req);
         Task<CommonResponseModel<string>> XacNhanAnTrua(XacNhanAnTrua req);
 

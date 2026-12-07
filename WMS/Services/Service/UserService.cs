@@ -839,7 +839,7 @@ namespace WMS.Services.Service
                 List<int> lstId = await _dbcontext.AutoCreateLunches.Where(x => x.DateLunch == req.DateRegis).Select(x => x.Id).ToListAsync();
 
                 var query = _dbcontext.RegisForLunchDetails
-                    .Where(x => lstId.Contains(x.IdRegis) && (x.Status == req.Status || String.IsNullOrEmpty(req.Status)) && (x.FullName == req.FullName || String.IsNullOrEmpty(req.FullName))).AsQueryable();
+                    .Where(x => lstId.Contains(x.IdRegis) && (x.Status == req.Status || String.IsNullOrEmpty(req.Status)) && (x.FullName.Contains(req.FullName) || String.IsNullOrEmpty(req.FullName))).AsQueryable();
                 Console.WriteLine($"Request date: {req.DateRegis}");
 
                 var totalRecords = query.Count();
@@ -958,6 +958,37 @@ namespace WMS.Services.Service
             catch (Exception ex)
             {
                 transaction.Rollback();
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<DataCountLunchDetail>> GetDataCountLunchDetail(GetDataCountLunchDetailReq req)
+        {
+            CommonResponseModel<DataCountLunchDetail> res = new CommonResponseModel<DataCountLunchDetail>();
+            try {
+                AutoCreateLunch tget = await _dbcontext.AutoCreateLunches.Where(x=>x.DateLunch == req.DateRegis).FirstOrDefaultAsync();
+                List<RegisForLunchDetail> lst = new List<RegisForLunchDetail>();
+                if (tget == null)
+                {
+                    lst = new List<RegisForLunchDetail>();
+                }
+                else { 
+                    lst = await _dbcontext.RegisForLunchDetails.Where(x => x.IdRegis == tget.Id).ToListAsync();
+                }
+                DataCountLunchDetail resu = new DataCountLunchDetail();
+                resu.CountAll = lst.Count();
+                resu.CountAnTrua = lst.Where(x=>x.Status == "Ăn cơm trưa").Count();
+                resu.CountKhongDangKy = lst.Where(x=>x.Status == "Không đăng ký").Count();
+                resu.CountDaCheck = lst.Where(x=>x.Status == "Đã check").Count();
+
+                res.Message = "Thành công";
+                res.Status = "SUCCESS";
+                res.Data = resu;
+                return res;
+            }
+            catch (Exception ex) {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;

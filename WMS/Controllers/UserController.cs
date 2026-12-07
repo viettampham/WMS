@@ -180,5 +180,11 @@ namespace WMS.Controllers
             var res = await _userService.XacNhanAnTrua(req);
             return Ok(res);
         }
+
+        [HttpPost("get-data-count-regis-lunch")]
+        public async Task<IActionResult> GetDataCountLunchDetail(GetDataCountLunchDetailReq req) {
+            var res = await _userService.GetDataCountLunchDetail(req);
+            return Ok(res);
+        }
     }
 }
