@@ -1,4 +1,5 @@
 ﻿using WMS.Models;
+using WMS.Models.Request;
 using WMS.Models.Request.Audit;
 using WMS.Models.Response.Audit;
 using WMS.Models.Response.Common;
@@ -31,6 +32,10 @@ namespace WMS.Services.impl
         Task<CommonResponseModel<string>> PhanCongTask(PhanCong req);
 
         Task<CommonResponseModel<CtpatCriteriaResponse>> GetCtpatCriteria();
+        Task<CommonResponseModel<string>> AddCtpatDocument(AddCtpatDocumentRequest req);
+        Task<CommonResponseModel<PagingResponse<DocumentCtpat>>> SearchhDocument(SearchDocument req);
+        Task<CommonResponseModel<string>> EditDocumentCtpat(EditCtpatDocument req);
+        Task<CommonResponseModel<string>> DeleteDocpat(int id);
 
     }
 }

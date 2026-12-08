@@ -106,5 +106,28 @@ namespace WMS.Controllers
             return Ok(res);
         }
 
+        [HttpPost("add-document-ctpat")]
+        public async Task<IActionResult> AddDocumentCtpat(AddCtpatDocumentRequest req) {
+            var res = await _auditService.AddCtpatDocument(req);
+            return Ok(res);
+        }
+
+        [HttpPost("search-document")]
+        public async Task<IActionResult> SearchDoc(SearchDocument req){
+            var res = await _auditService.SearchhDocument(req);
+            return Ok(res);
+        }
+
+        [HttpPost("update-document")]
+        public async Task<IActionResult> EditDocument(EditCtpatDocument req) {
+            var res = await _auditService.EditDocumentCtpat(req);
+            return Ok(res);
+        }
+
+        [HttpDelete("delete-document")]
+        public async Task<IActionResult> DeleteDoc(int id) {
+            var res = await _auditService.DeleteDocpat(id);
+            return Ok(res);
+        }
     }
 }

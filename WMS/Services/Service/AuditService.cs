@@ -1,10 +1,12 @@
 ﻿using AutoMapper;
 using ImageMagick;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System.Net;
 using System.Net.Mail;
 using System.Security.AccessControl;
+using System.Xml.XPath;
 using WMS.Models;
 using WMS.Models.Request;
 using WMS.Models.Request.Audit;
@@ -1003,8 +1005,6 @@ namespace WMS.Services.Service
             }
         }
 
-
-
         public async Task<CommonResponseModel<CtpatCriteriaResponse>> GetCtpatCriteria()
         {
             CommonResponseModel<CtpatCriteriaResponse> res = new CommonResponseModel<CtpatCriteriaResponse>();
@@ -1027,6 +1027,177 @@ namespace WMS.Services.Service
                 res.Message = "lấy bộ tiêu chí C-TPAT thành công";
                 res.Status = "SUCCESS";
                 res.ListData = lstRes;
+                return res;
+            }
+            catch (Exception ex) {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<string>> AddCtpatDocument(AddCtpatDocumentRequest req)
+        {
+            CommonResponseModel<string> res = new CommonResponseModel<string>();
+            try {
+                DocumentCtpat tget = await _context.DocumentCtpats.Where(x => x.DocumentTitle == req.DocumentName).FirstOrDefaultAsync();
+                if (tget != null) {
+                    res.Message = "Đã tồn tại tài liệu này. Kiểm tra lại";
+                    res.Status = "WARNING";
+                    return res;
+                }
+                PathConfig pathDocument = await _context.PathConfigs.Where(x => x.PathName == "DocumentCtpat").FirstOrDefaultAsync();
+                if (pathDocument == null) {
+                    res.Message = "Chưa cấu hình đường dẫn lưu path";
+                    res.Status = "ERROR";
+                    return res;
+                }
+                if (req.FileDoc == null || req.FileDoc.Length == 0)
+                {
+                    res.Message = "Vui lòng chọn file";
+                    res.Status = "ERROR";
+                    return res;
+                }
+
+                if (!Directory.Exists(pathDocument.PathLocation))
+                {
+                    Directory.CreateDirectory(pathDocument.PathLocation);
+                }
+
+                // Tạo tên file mới tránh trùng
+                string extension = Path.GetExtension(req.FileDoc.FileName);
+
+                string fullPath = Path.Combine(pathDocument.PathLocation, extension);
+
+                using (var stream = new FileStream(fullPath, FileMode.Create))
+                {
+                    await req.FileDoc.CopyToAsync(stream);
+                }
+
+                // Lưu DB
+                DocumentCtpat document = new DocumentCtpat
+                {
+                    DocumentTitle = req.DocumentName,
+                    PathDocument = fullPath, // hoặc fullPath tùy thiết kế
+                    Note = req.Note,
+                    Department = req.Department,
+                    DateAdded = DateTime.Now
+                };
+
+                _context.DocumentCtpats.Add(document);
+                await _context.SaveChangesAsync();
+
+                res.Status = "SUCCESS";
+                res.Message = "Thêm tài liệu thành công";
+
+                return res;
+            }
+            catch (Exception ex) {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<PagingResponse<DocumentCtpat>>> SearchhDocument(SearchDocument req)
+        {
+            CommonResponseModel<PagingResponse<DocumentCtpat>> res = new CommonResponseModel<PagingResponse<DocumentCtpat>>();
+            try {
+                var query = _context.DocumentCtpats.Where(x => (x.DocumentTitle.Contains(req.DocName) || req.DocName == "")).OrderByDescending(x => x.Id).AsQueryable();
+
+                var totalRecords = query.Count();
+
+                var audits = await query
+                .Skip((req.PageIndex - 1) * req.PageSize)
+                .Take(req.PageSize)
+                .ToListAsync();
+
+                var data = _mapper.Map<List<DocumentCtpat>>(audits);
+
+                var paging = new PagingResponse<DocumentCtpat>
+                {
+                    Data = data,
+                    TotalRecords = totalRecords,
+                    PageIndex = req.PageIndex,
+                    PageSize = req.PageSize
+                };
+
+                res.Message = "Thành công";
+                res.Status = "SUCCESS";
+                res.Data = paging;
+
+                return res;
+            }
+            catch (Exception ex) {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<string>> EditDocumentCtpat(EditCtpatDocument req)
+        {
+            CommonResponseModel<string> res = new CommonResponseModel<string>();
+            try {
+                DocumentCtpat tget = await _context.DocumentCtpats.Where(x => x.Id == req.Id).FirstOrDefaultAsync();
+                tget.DocumentTitle = req.DocumentName;
+                tget.Department = req.Department;
+
+                if (req.FileDoc == null || req.FileDoc.Length == 0)
+                {
+                    res.Message = "Vui lòng chọn file";
+                    res.Status = "ERROR";
+                    return res;
+                }
+
+                PathConfig pathDocument = await _context.PathConfigs.Where(x => x.PathName == "DocumentCtpat").FirstOrDefaultAsync();
+                if (pathDocument == null)
+                {
+                    res.Message = "Chưa cấu hình đường dẫn lưu path";
+                    res.Status = "ERROR";
+                    return res;
+                }
+
+                if (!Directory.Exists(pathDocument.PathLocation))
+                {
+                    Directory.CreateDirectory(pathDocument.PathLocation);
+                }
+
+                // Tạo tên file mới tránh trùng
+                string extension = Path.GetExtension(req.FileDoc.FileName);
+
+                string fullPath = Path.Combine(pathDocument.PathLocation, extension);
+
+                using (var stream = new FileStream(fullPath, FileMode.Create))
+                {
+                    await req.FileDoc.CopyToAsync(stream);
+                }
+
+                tget.PathDocument = fullPath;
+                tget.DateAdded = DateTime.Now;
+                tget.Note = req.Note;
+
+                res.Message = "Cập nhật thành công";
+                res.Status = "SUCCESS";
+                return res;
+            }
+            catch (Exception ex) {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<string>> DeleteDocpat(int id)
+        {
+            CommonResponseModel<string> res = new CommonResponseModel<string>();
+            try
+            {
+                DocumentCtpat tget = await _context.DocumentCtpats.Where(x => x.Id == id).FirstOrDefaultAsync();
+                _context.DocumentCtpats.Remove(tget);
+                await _context.SaveChangesAsync();
+                res.Message = "Xoá thành công tài liệu";
+                res.Status = "SUCCESS";
                 return res;
             }
             catch (Exception ex) {

@@ -39,6 +39,8 @@ public partial class LienVietStorageContext : DbContext
 
     public virtual DbSet<DetechIssue> DetechIssues { get; set; }
 
+    public virtual DbSet<DocumentCtpat> DocumentCtpats { get; set; }
+
     public virtual DbSet<Hash> Hashes { get; set; }
 
     public virtual DbSet<Job> Jobs { get; set; }
@@ -215,6 +217,18 @@ public partial class LienVietStorageContext : DbContext
                 .HasMaxLength(300)
                 .HasColumnName("DetechIssue");
             entity.Property(e => e.Type).HasMaxLength(10);
+        });
+
+        modelBuilder.Entity<DocumentCtpat>(entity =>
+        {
+            entity.ToTable("DocumentCtpat");
+
+            entity.Property(e => e.AddedBy).HasMaxLength(10);
+            entity.Property(e => e.DateAdded).HasColumnType("datetime");
+            entity.Property(e => e.Department).HasMaxLength(50);
+            entity.Property(e => e.DocumentTitle).HasMaxLength(200);
+            entity.Property(e => e.Note).HasMaxLength(200);
+            entity.Property(e => e.PathDocument).HasMaxLength(100);
         });
 
         modelBuilder.Entity<Hash>(entity =>
