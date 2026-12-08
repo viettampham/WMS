@@ -100,7 +100,7 @@ namespace WMS.Services.Service
                 var query = _dbcontext.Users.Where(x => (x.UserName.Contains(req.UserName) || req.UserName == "")
                 && (x.FullName.Contains(req.FullName) || req.FullName == "")
                 && (x.Address.Contains(req.Address) || req.Address == "")
-                && (x.Email.Contains(req.Email) || req.Email == "")
+                && (x.PhongBan.Contains(req.PhongBan) || req.PhongBan == "")
                 && (x.PhoneNumber.Contains(req.PhoneNumber) || req.PhoneNumber == "")
                 && (x.Gender == req.Gender || req.Gender == "")
                 && (x.Status == req.Status)).AsQueryable();
