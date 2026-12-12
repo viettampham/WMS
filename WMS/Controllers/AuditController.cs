@@ -129,5 +129,18 @@ namespace WMS.Controllers
             var res = await _auditService.DeleteDocpat(id);
             return Ok(res);
         }
+
+        [HttpGet("download-document")]
+        public async Task<IActionResult> DownloadFile([FromQuery] string pathDocument)
+        {
+            var result = await _auditService.DownloadFile(pathDocument);
+
+            var fileName = Path.GetFileName(pathDocument);
+
+            return File(
+                result.Data,
+                "application/octet-stream",
+                fileName);
+        }
     }
 }

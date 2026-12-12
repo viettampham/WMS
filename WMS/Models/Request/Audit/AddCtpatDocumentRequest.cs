@@ -19,5 +19,6 @@
     public class SearchDocument: PagingRequest
     {
         public string DocName { get; set; }
+        public string Department { get; set; }
     }
 }

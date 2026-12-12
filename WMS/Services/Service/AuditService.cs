@@ -1064,21 +1064,19 @@ namespace WMS.Services.Service
                     Directory.CreateDirectory(pathDocument.PathLocation);
                 }
 
-                // Tạo tên file mới tránh trùng
-                string extension = Path.GetExtension(req.FileDoc.FileName);
+                string fileName = Path.GetFileName(req.FileDoc.FileName);
 
-                string fullPath = Path.Combine(pathDocument.PathLocation, extension);
+                string fullPath = Path.Combine(pathDocument.PathLocation, fileName);
 
                 using (var stream = new FileStream(fullPath, FileMode.Create))
                 {
                     await req.FileDoc.CopyToAsync(stream);
                 }
 
-                // Lưu DB
                 DocumentCtpat document = new DocumentCtpat
                 {
                     DocumentTitle = req.DocumentName,
-                    PathDocument = fullPath, // hoặc fullPath tùy thiết kế
+                    PathDocument = fullPath,
                     Note = req.Note,
                     Department = req.Department,
                     DateAdded = DateTime.Now
@@ -1102,8 +1100,9 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<PagingResponse<DocumentCtpat>>> SearchhDocument(SearchDocument req)
         {
             CommonResponseModel<PagingResponse<DocumentCtpat>> res = new CommonResponseModel<PagingResponse<DocumentCtpat>>();
-            try {
-                var query = _context.DocumentCtpats.Where(x => (x.DocumentTitle.Contains(req.DocName) || req.DocName == "")).OrderByDescending(x => x.Id).AsQueryable();
+            try
+            {
+                var query = _context.DocumentCtpats.Where(x => (x.DocumentTitle.Contains(req.DocName) || req.DocName == "") && (x.Department == req.Department || req.Department == "")).OrderByDescending(x => x.Id).AsQueryable();
 
                 var totalRecords = query.Count();
 
@@ -1204,6 +1203,35 @@ namespace WMS.Services.Service
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<byte[]>> DownloadFile(string pathDocument)
+        {
+            CommonResponseModel<byte[]> result = new CommonResponseModel<byte[]>();
+
+            try
+            {
+                if (!File.Exists(pathDocument))
+                {
+                    result.Status = "ERROR";
+                    result.Message = "Không tìm thấy file";
+                    return result;
+                }
+
+                byte[] fileBytes = await File.ReadAllBytesAsync(pathDocument);
+
+                result.Status = "SUCCESS";
+                result.Data = fileBytes;
+                result.Message = "Tải file thành công";
+
+                return result;
+            }
+            catch (Exception ex)
+            {
+                result.Status = "ERROR";
+                result.Message = ex.Message;
+                return result;
             }
         }
     }

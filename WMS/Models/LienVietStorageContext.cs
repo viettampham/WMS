@@ -6,16 +6,14 @@ namespace WMS.Models;
 
 public partial class LienVietStorageContext : DbContext
 {
-    public LienVietStorageContext()
-    {
-    }
-
     public LienVietStorageContext(DbContextOptions<LienVietStorageContext> options)
         : base(options)
     {
     }
 
     public virtual DbSet<AggregatedCounter> AggregatedCounters { get; set; }
+
+    public virtual DbSet<AttendanceLog> AttendanceLogs { get; set; }
 
     public virtual DbSet<Audit> Audits { get; set; }
 
@@ -42,6 +40,8 @@ public partial class LienVietStorageContext : DbContext
     public virtual DbSet<DocumentCtpat> DocumentCtpats { get; set; }
 
     public virtual DbSet<Hash> Hashes { get; set; }
+
+    public virtual DbSet<HisSyncAttendanceLog> HisSyncAttendanceLogs { get; set; }
 
     public virtual DbSet<Job> Jobs { get; set; }
 
@@ -79,10 +79,6 @@ public partial class LienVietStorageContext : DbContext
 
     public virtual DbSet<User> Users { get; set; }
 
-    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-#warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
-        => optionsBuilder.UseSqlServer("Server=localhost;Database=LienVietStorage;Trusted_Connection=True;TrustServerCertificate=True;");
-
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AggregatedCounter>(entity =>
@@ -95,6 +91,23 @@ public partial class LienVietStorageContext : DbContext
 
             entity.Property(e => e.Key).HasMaxLength(100);
             entity.Property(e => e.ExpireAt).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<AttendanceLog>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__Attendan__3214EC27F418260B");
+
+            entity.Property(e => e.Id).HasColumnName("ID");
+            entity.Property(e => e.CheckTime).HasPrecision(0);
+            entity.Property(e => e.CreatedAt)
+                .HasPrecision(0)
+                .HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.EmployeeCode).HasMaxLength(50);
+            entity.Property(e => e.MachineIp)
+                .HasMaxLength(50)
+                .IsUnicode(false)
+                .HasColumnName("MachineIP");
+            entity.Property(e => e.MachineNumber).HasDefaultValue(1);
         });
 
         modelBuilder.Entity<Audit>(entity =>
@@ -241,6 +254,11 @@ public partial class LienVietStorageContext : DbContext
 
             entity.Property(e => e.Key).HasMaxLength(100);
             entity.Property(e => e.Field).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<HisSyncAttendanceLog>(entity =>
+        {
+            entity.Property(e => e.DateSync).HasColumnType("datetime");
         });
 
         modelBuilder.Entity<Job>(entity =>

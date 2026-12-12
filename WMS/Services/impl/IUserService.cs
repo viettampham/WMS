@@ -1,4 +1,5 @@
 ﻿using WMS.Models;
+using WMS.Models.Request.AttendanceLogs;
 using WMS.Models.Request.RegisForLunch;
 using WMS.Models.Request.User;
 using WMS.Models.Response.Common;
@@ -21,10 +22,6 @@ namespace WMS.Services.impl
         Task<CommonResponseModel<string>> ChangePassword(ChangePasswordRequest req);
         Task<CommonResponseModel<string>> ChangePasswordByAdmin(ChangePasswordByAdminRequest req);
 
-        Task GetDataChamCong();
-
-        Task<CommonResponseModel<PagingResponse<CheckInOut>>> SearchDataChamCong(SearchInOutRequest req);
-
         Task<CommonResponseModel<string>> RegisForLunch(RegisForLunchRequest req);
 
         Task<CommonResponseModel<string>> ImportListLunchDetail(ImportLunchRequest req);
@@ -41,6 +38,10 @@ namespace WMS.Services.impl
         Task<CommonResponseModel<string>> XacNhanAnTrua(XacNhanAnTrua req);
 
         Task<CommonResponseModel<string>> AutoRegisLunch();
+
+        Task<CommonResponseModel<string>> SyncAttendanceLog();
+
+        Task<CommonResponseModel<PagingResponse<AttendanceLog>>> GetPagingAttendanceLog(GetPagingAttendanceLog req);
 
     }
 }

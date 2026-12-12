@@ -60,12 +60,6 @@ var app = builder.Build();
 app.UseHangfireDashboard("/hangfire");
 
 
-RecurringJob.AddOrUpdate<IUserService>(
-    "get-data-check-in-out",
-    service => service.GetDataChamCong(),
-    "*/50 * * * *",
-    TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time")
-);
 
 RecurringJob.AddOrUpdate<IUserService>(
     "auto-regis-lunch",

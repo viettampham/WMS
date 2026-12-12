@@ -7,16 +7,20 @@ using Microsoft.IdentityModel.Tokens;
 using OfficeOpenXml;
 using System.Data.OleDb;
 using System.IdentityModel.Tokens.Jwt;
+using System.Reflection.PortableExecutable;
+using System.Runtime.InteropServices;
 using System.Security.Claims;
 using System.Text;
 using WMS.Models;
 using WMS.Models.Enum;
+using WMS.Models.Request.AttendanceLogs;
 using WMS.Models.Request.RegisForLunch;
 using WMS.Models.Request.User;
 using WMS.Models.Response.Common;
 using WMS.Models.Response.Role;
 using WMS.Models.Response.User;
 using WMS.Services.impl;
+using zkemkeeper;
 
 
 namespace WMS.Services.Service
@@ -469,123 +473,6 @@ namespace WMS.Services.Service
             }
         }
 
-        public async Task GetDataChamCong()
-        {
-            PathConfig tpath = await _dbcontext.PathConfigs.Where(x => x.PathName == "DataChamCong").FirstOrDefaultAsync();
-            List<CheckInOut> result = new();
-
-            var lastTime = await _dbcontext.CheckInOuts
-            .MaxAsync(x => (DateTime?)x.TimeStr);
-
-            string connStr = $@"
-                Provider=Microsoft.ACE.OLEDB.12.0;
-                Data Source={tpath.PathLocation};
-                Jet OLEDB:Database Password=12112009;";
-
-            using var conn = new OleDbConnection(connStr);
-
-            await conn.OpenAsync();
-
-            string sql;
-
-            if (lastTime == null)
-            {
-                sql = "SELECT top 100 a.*,b.UserFullCode, b.UserFullName FROM CheckInOut  a left join UserInfo b ON a.UserEnrollNumber = b.UserEnrollNumber ORDER BY TimeStr desc";
-            }
-            else
-            {
-                sql = $"SELECT a.*, b.UserFullCode, b.UserFullName FROM CheckInOut a left join UserInfo b ON a.UserEnrollNumber = b.UserEnrollNumber WHERE TimeStr > #{lastTime:MM/dd/yyyy HH:mm:ss}# ORDER BY TimeStr desc";
-            }
-
-            using var cmd = new OleDbCommand(sql, conn);
-
-            using var reader = await cmd.ExecuteReaderAsync();
-
-            while (await reader.ReadAsync())
-            {
-                result.Add(new CheckInOut
-                {
-                    UserEnrollNumber = reader["UserEnrollNumber"] == DBNull.Value
-                        ? 0
-                        : Convert.ToInt32(reader["UserEnrollNumber"]),
-
-                    TimeStr = reader["TimeStr"] == DBNull.Value
-                        ? DateTime.MinValue
-                        : Convert.ToDateTime(reader["TimeStr"]),
-
-                    TimeDate = reader["TimeDate"] == DBNull.Value
-                        ? DateTime.MinValue
-                        : Convert.ToDateTime(reader["TimeDate"]),
-
-                    OriginType = reader["OriginType"]?.ToString(),
-
-                    NewType = reader["NewType"]?.ToString(),
-
-                    Source = reader["Source"]?.ToString(),
-
-                    MachineNo = reader["MachineNo"] == DBNull.Value
-                        ? 0
-                        : Convert.ToInt32(reader["MachineNo"]),
-
-                    WorkCode = reader["WorkCode"] == DBNull.Value
-                        ? 0
-                        : Convert.ToInt32(reader["WorkCode"]),
-                    UserFullCode = reader["UserFullCode"]?.ToString(),
-                    UserFullName = reader["UserFullName"]?.ToString()
-                });
-            }
-            await _dbcontext.CheckInOuts.AddRangeAsync(result);
-            await _dbcontext.SaveChangesAsync();
-        }
-
-        public async Task<CommonResponseModel<PagingResponse<CheckInOut>>> SearchDataChamCong(SearchInOutRequest req)
-        {
-            CommonResponseModel<PagingResponse<CheckInOut>> res = new CommonResponseModel<PagingResponse<CheckInOut>>();
-            try
-            {
-
-                DateTime fromDate = Convert.ToDateTime(req.FromDate).Date;
-
-                DateTime toDate = Convert.ToDateTime(req.ToDate)
-                    .Date
-                    .AddDays(1)
-                    .AddTicks(-1);
-
-                var query = _dbcontext.CheckInOuts.Where(x => (x.UserFullCode == req.Code || String.IsNullOrEmpty(req.Code))
-                && x.TimeStr >= fromDate
-                && x.TimeStr <= toDate).AsQueryable();
-
-                var totalRecords = query.Count();
-
-                var users = await query
-                .Skip((req.PageIndex - 1) * req.PageSize)
-                .Take(req.PageSize)
-                .ToListAsync();
-
-                var data = _mapper.Map<List<CheckInOut>>(users);
-
-                var paging = new PagingResponse<CheckInOut>
-                {
-                    Data = data,
-                    TotalRecords = totalRecords,
-                    PageIndex = req.PageIndex,
-                    PageSize = req.PageSize
-                };
-
-                res.Message = "Thành công";
-                res.Status = "SUCCESS";
-                res.Data = paging;
-
-                return res;
-            }
-            catch (Exception ex)
-            {
-                res.Message = "Lỗi " + ex.Message;
-                res.Status = "ERROR";
-                return res;
-            }
-        }
-
         public async Task<CommonResponseModel<string>> RegisForLunch(RegisForLunchRequest req)
         {
             CommonResponseModel<string> res = new CommonResponseModel<string>();
@@ -613,7 +500,8 @@ namespace WMS.Services.Service
                 await _dbcontext.SaveChangesAsync();
 
                 AutoCreateLunch tg = await _dbcontext.AutoCreateLunches.Where(x => x.DateLunch == req.DateRegis).FirstOrDefaultAsync();
-                if (tg == null) {
+                if (tg == null)
+                {
                     List<User> lstUsr = await _dbcontext.Users.Where(x => x.RoleLevel != 1 && x.Status == true).ToListAsync(); // không lấy super admin
                     AutoCreateLunch at = new AutoCreateLunch();
                     at.DateLunch = DateOnly.FromDateTime(DateTime.Now.AddDays(1));
@@ -657,7 +545,8 @@ namespace WMS.Services.Service
                     string employeeName = worksheet.Cells[row, 4].Text;
                     string note = worksheet.Cells[row, 5].Text;
                     RegisForLunchDetail tget = await _dbcontext.RegisForLunchDetails.Where(x => x.Code == employeeCode && x.IdRegis == tg.Id).FirstOrDefaultAsync();
-                    if (tget != null) {
+                    if (tget != null)
+                    {
                         tget.Status = "Không đăng ký";
                         tget.ImportBy = req.CodeUser;
                         tget.ImportDate = DateTime.Now;
@@ -708,7 +597,7 @@ namespace WMS.Services.Service
                 for (int row = 2; row <= rowCount; row++) // bỏ qua header
                 {
                     string department = worksheet.Cells[row, 2].Text;
-                    string employeeCode = worksheet.Cells[row,3].Text;
+                    string employeeCode = worksheet.Cells[row, 3].Text;
                     string employeeName = worksheet.Cells[row, 4].Text;
                     string note = worksheet.Cells[row, 5].Text;
                     RegisForLunchDetail ni = new RegisForLunchDetail();
@@ -727,12 +616,14 @@ namespace WMS.Services.Service
                 User u = await _dbcontext.Users.Where(x => x.CodeUser == req.CodeUser).FirstOrDefaultAsync();
 
 
-                if (lstExist.Count > 0) {
+                if (lstExist.Count > 0)
+                {
                     if (u.RoleLevel == 1 || (u.PhongBan == "Hành chính nhân sự" || u.PhongBan == "Ban giám đốc"))
                     {
-                        
+
                     }
-                    else {
+                    else
+                    {
                         res.Message = "Đã import file từ trước, không thể import lại. Liên hệ IT để hỗ trợ";
                         res.Status = "WARNING";
                         return res;
@@ -786,7 +677,8 @@ namespace WMS.Services.Service
 
                 return res;
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
@@ -876,14 +768,16 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<RegisForLunchDetail>> GetDetailLunchById(GetDetailRequest req)
         {
             CommonResponseModel<RegisForLunchDetail> res = new CommonResponseModel<RegisForLunchDetail>();
-            try {
+            try
+            {
                 List<RegisForLunchDetail> lst = await _dbcontext.RegisForLunchDetails.Where(x => x.IdImportFile == req.Id).ToListAsync();
                 res.Message = "Thành công";
                 res.Status = "SUCCESS";
                 res.ListData = lst;
                 return res;
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
@@ -893,7 +787,8 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<string>> XacNhanAnTrua(XacNhanAnTrua req)
         {
             CommonResponseModel<string> res = new CommonResponseModel<string>();
-            try {
+            try
+            {
                 List<RegisForLunchDetail> lst = await _dbcontext.RegisForLunchDetails.Where(x => req.LstId.Contains(x.Id)).ToListAsync();
 
                 lst.ForEach(x =>
@@ -906,7 +801,8 @@ namespace WMS.Services.Service
                 res.Status = "SUCCESS";
                 return res;
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
@@ -921,7 +817,8 @@ namespace WMS.Services.Service
             {
                 DateOnly dateLunch = DateOnly.FromDateTime(DateTime.Now.AddDays(1));
                 AutoCreateLunch tget = await _dbcontext.AutoCreateLunches.Where(x => x.DateLunch == dateLunch).FirstOrDefaultAsync();
-                if (tget != null) {
+                if (tget != null)
+                {
                     res.Message = "Đã đăng ký từ trước";
                     res.Status = "WARNING";
                     return res;
@@ -967,29 +864,263 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<DataCountLunchDetail>> GetDataCountLunchDetail(GetDataCountLunchDetailReq req)
         {
             CommonResponseModel<DataCountLunchDetail> res = new CommonResponseModel<DataCountLunchDetail>();
-            try {
-                AutoCreateLunch tget = await _dbcontext.AutoCreateLunches.Where(x=>x.DateLunch == req.DateRegis).FirstOrDefaultAsync();
+            try
+            {
+                AutoCreateLunch tget = await _dbcontext.AutoCreateLunches.Where(x => x.DateLunch == req.DateRegis).FirstOrDefaultAsync();
                 List<RegisForLunchDetail> lst = new List<RegisForLunchDetail>();
                 if (tget == null)
                 {
                     lst = new List<RegisForLunchDetail>();
                 }
-                else { 
+                else
+                {
                     lst = await _dbcontext.RegisForLunchDetails.Where(x => x.IdRegis == tget.Id).ToListAsync();
                 }
                 DataCountLunchDetail resu = new DataCountLunchDetail();
                 resu.CountAll = lst.Count();
-                resu.CountAnTrua = lst.Where(x=>x.Status == "Ăn cơm trưa").Count();
-                resu.CountKhongDangKy = lst.Where(x=>x.Status == "Không đăng ký").Count();
-                resu.CountDaCheck = lst.Where(x=>x.Status == "Đã check").Count();
+                resu.CountAnTrua = lst.Where(x => x.Status == "Ăn cơm trưa").Count();
+                resu.CountKhongDangKy = lst.Where(x => x.Status == "Không đăng ký").Count();
+                resu.CountDaCheck = lst.Where(x => x.Status == "Đã check").Count();
 
                 res.Message = "Thành công";
                 res.Status = "SUCCESS";
                 res.Data = resu;
                 return res;
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<string>> SyncAttendanceLog()
+        {
+            CommonResponseModel<string> res = new CommonResponseModel<string>();
+            string MachineIP = "192.168.1.50";
+            int MachinePort = 4370;
+            int MachineNumber = 1;
+
+            DateTime? latestCheckTime = await _dbcontext.AttendanceLogs.MaxAsync(x => (DateTime?)x.CheckTime);
+
+            DateTime toDate = DateTime.Now;
+
+            CZKEM? zk = null;
+            bool connected = false;
+            try
+            {
+                zk = new CZKEM();
+
+                // 1. Kết nối máy chấm công
+                connected = zk.Connect_Net(MachineIP, MachinePort);
+
+                if (!connected)
+                {
+                    res.Message = "Không kết nối được máy chấm công.";
+                    res.Status = "ERROR";
+                    return res;
+                }
+
+                // 2. Đọc lịch sử chấm công từ máy
+                bool readSuccess = zk.ReadGeneralLogData(MachineNumber);
+
+                if (!readSuccess)
+                {
+                    res.Message = "Không đọc được dữ liệu chấm công từ máy.";
+                    res.Status = "ERROR";
+                    return res;
+                }
+
+                // 3. Lấy dữ liệu đã tồn tại trong khoảng thời gian
+                var existingLogs = await _dbcontext.AttendanceLogs
+                    .AsNoTracking()
+                    .Where(x =>
+                        x.MachineIp == MachineIP &&
+                        x.MachineNumber == MachineNumber &&
+                        x.CheckTime >= latestCheckTime &&
+                        x.CheckTime <= toDate)
+                    .Select(x => new
+                    {
+                        x.EmployeeCode,
+                        x.VerifyMode,
+                        x.InOutMode,
+                        x.CheckTime,
+                        x.WorkCode
+                    })
+                    .ToListAsync();
+
+                // Tạo tập hợp để kiểm tra dữ liệu trùng
+                var existingKeys = existingLogs
+                    .Select(x => (
+                        x.EmployeeCode,
+                        x.VerifyMode,
+                        x.InOutMode,
+                        x.CheckTime,
+                        x.WorkCode
+                    ))
+                    .ToHashSet();
+
+                var newLogs = new List<AttendanceLog>();
+
+                // 4. Đọc từng bản ghi từ máy
+                string enrollNumber;
+                int verifyMode;
+                int inOutMode;
+                int year, month, day, hour, minute, second;
+                int workCode = 0;
+
+                int totalRead = 0;
+                int totalSkipped = 0;
+
+                while (zk.SSR_GetGeneralLogData(
+                    MachineNumber,
+                    out enrollNumber,
+                    out verifyMode,
+                    out inOutMode,
+                    out year,
+                    out month,
+                    out day,
+                    out hour,
+                    out minute,
+                    out second,
+                    ref workCode))
+                {
+                    totalRead++;
+
+                    DateTime checkTime;
+
+                    try
+                    {
+                        checkTime = new DateTime(
+                            year, month, day,
+                            hour, minute, second
+                        );
+                    }
+                    catch
+                    {
+                        totalSkipped++;
+                        continue;
+                    }
+
+                    // Chỉ lấy từ 01/12/2026 đến hiện tại
+                    if (checkTime < latestCheckTime || checkTime > toDate)
+                        continue;
+
+                    string employeeCode = enrollNumber?.Trim() ?? "";
+
+                    if (string.IsNullOrWhiteSpace(employeeCode))
+                    {
+                        totalSkipped++;
+                        continue;
+                    }
+
+                    var key = (
+                        employeeCode,
+                        (int?)verifyMode,
+                        (int?)inOutMode,
+                        checkTime,
+                        (int?)workCode
+                    );
+
+                    // Bỏ qua bản ghi đã tồn tại
+                    if (existingKeys.Contains(key))
+                        continue;
+
+                    // Bỏ qua bản ghi trùng trong chính lần đồng bộ này
+                    if (!existingKeys.Add(key))
+                        continue;
+
+                    newLogs.Add(new AttendanceLog
+                    {
+                        MachineIp = MachineIP,
+                        MachineNumber = MachineNumber,
+                        EmployeeCode = employeeCode,
+                        VerifyMode = verifyMode,
+                        InOutMode = inOutMode,
+                        CheckTime = checkTime,
+                        WorkCode = workCode,
+                        CreatedAt = DateTime.Now
+                    });
+                }
+
+                // 5. Lưu dữ liệu mới vào SQL Server
+                if (newLogs.Count > 0)
+                {
+                    await _dbcontext.AttendanceLogs.AddRangeAsync(newLogs);
+
+                    HisSyncAttendanceLog newi = new HisSyncAttendanceLog();
+                    newi.DateSync = DateTime.Now;
+                    newi.TotalRecordsSync = newLogs.Count;
+
+                    await _dbcontext.HisSyncAttendanceLogs.AddAsync(newi);
+
+                    await _dbcontext.SaveChangesAsync();
+                }
+
+                res.Message = "Đồng bộ dữ liệu chấm công thành công.";
+                res.Status = "SUCCESS";
+                return res;
+            }
+            catch (Exception ex)
+            {
+                res.Status = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+            finally
+            {
+                if (connected && zk != null)
+                {
+                    try
+                    {
+                        zk.Disconnect();
+                    }
+                    catch { }
+                }
+
+                if (zk != null && Marshal.IsComObject(zk))
+                {
+                    try
+                    {
+                        Marshal.ReleaseComObject(zk);
+                    }
+                    catch { }
+                }
+            }
+        }
+
+        public async Task<CommonResponseModel<PagingResponse<AttendanceLog>>> GetPagingAttendanceLog(GetPagingAttendanceLog req)
+        {
+            CommonResponseModel<PagingResponse<AttendanceLog>> res = new CommonResponseModel<PagingResponse<AttendanceLog>>();
+            try {
+                var query = _dbcontext.AttendanceLogs.Where(x => x.CheckTime >= req.FromDate && x.CheckTime <= req.ToDate).OrderByDescending(x=>x.CheckTime).AsQueryable();
+
+                var totalRecords = query.Count();
+
+                var users = await query
+                .Skip((req.PageIndex - 1) * req.PageSize)
+                .Take(req.PageSize)
+                .ToListAsync();
+
+                var data = _mapper.Map<List<AttendanceLog>>(users);
+
+                var paging = new PagingResponse<AttendanceLog>
+                {
+                    Data = data,
+                    TotalRecords = totalRecords,
+                    PageIndex = req.PageIndex,
+                    PageSize = req.PageSize
+                };
+
+                res.Message = "Thành công";
+                res.Status = "SUCCESS";
+                res.Data = paging;
+
+                return res;
+            }
+            catch (Exception ex) {
+                res.Status = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
             }

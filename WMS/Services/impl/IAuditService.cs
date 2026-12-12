@@ -1,4 +1,5 @@
-﻿using WMS.Models;
+﻿using Microsoft.AspNetCore.Mvc;
+using WMS.Models;
 using WMS.Models.Request;
 using WMS.Models.Request.Audit;
 using WMS.Models.Response.Audit;
@@ -36,6 +37,8 @@ namespace WMS.Services.impl
         Task<CommonResponseModel<PagingResponse<DocumentCtpat>>> SearchhDocument(SearchDocument req);
         Task<CommonResponseModel<string>> EditDocumentCtpat(EditCtpatDocument req);
         Task<CommonResponseModel<string>> DeleteDocpat(int id);
+
+        Task<CommonResponseModel<byte[]>> DownloadFile(string pathDocument);
 
     }
 }
