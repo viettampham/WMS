@@ -2,6 +2,7 @@
 using WMS.Models.Request.AttendanceLogs;
 using WMS.Models.Request.RegisForLunch;
 using WMS.Models.Request.User;
+using WMS.Models.Response.Attendance;
 using WMS.Models.Response.Common;
 using WMS.Models.Response.Role;
 using WMS.Models.Response.User;
@@ -41,7 +42,8 @@ namespace WMS.Services.impl
 
         Task<CommonResponseModel<string>> SyncAttendanceLog();
 
-        Task<CommonResponseModel<PagingResponse<AttendanceLog>>> GetPagingAttendanceLog(GetPagingAttendanceLog req);
+        Task<CommonResponseModel<PagingResponse<AttendanceLogResponse>>> GetPagingAttendanceLog(GetPagingAttendanceLog req);
+        Task<CommonResponseModel<CountThongKeChamCong>> GetCountThongkeChamCong();
 
     }
 }

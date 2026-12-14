@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using WMS.Models;
 using WMS.Models.Request.RegisForLunch;
+using WMS.Models.Response.Attendance;
 using WMS.Models.Response.Audit;
 using WMS.Models.Response.Cont;
 using WMS.Models.Response.LeaveRequest;
@@ -23,6 +24,7 @@ namespace WMS.Mappings
             CreateMap<Audit, AuditResponse>();
             CreateMap<AuditDetail, AuditDetailResponse>();
             CreateMap<LeaveRequest, LeaveResponse>();
+            CreateMap<AttendanceLog, AttendanceLogResponse>();
 
         }
     }

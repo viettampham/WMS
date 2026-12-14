@@ -16,6 +16,7 @@ using WMS.Models.Enum;
 using WMS.Models.Request.AttendanceLogs;
 using WMS.Models.Request.RegisForLunch;
 using WMS.Models.Request.User;
+using WMS.Models.Response.Attendance;
 using WMS.Models.Response.Common;
 using WMS.Models.Response.Role;
 using WMS.Models.Response.User;
@@ -1090,22 +1091,70 @@ namespace WMS.Services.Service
             }
         }
 
-        public async Task<CommonResponseModel<PagingResponse<AttendanceLog>>> GetPagingAttendanceLog(GetPagingAttendanceLog req)
+        public async Task<CommonResponseModel<PagingResponse<AttendanceLogResponse>>>GetPagingAttendanceLog(GetPagingAttendanceLog req)
         {
-            CommonResponseModel<PagingResponse<AttendanceLog>> res = new CommonResponseModel<PagingResponse<AttendanceLog>>();
-            try {
-                var query = _dbcontext.AttendanceLogs.Where(x => x.CheckTime >= req.FromDate && x.CheckTime <= req.ToDate).OrderByDescending(x=>x.CheckTime).AsQueryable();
+            var res = new CommonResponseModel<PagingResponse<AttendanceLogResponse>>();
 
-                var totalRecords = query.Count();
+            try
+            {
+                string empCode = "";
 
-                var users = await query
-                .Skip((req.PageIndex - 1) * req.PageSize)
-                .Take(req.PageSize)
-                .ToListAsync();
+                if (!string.IsNullOrWhiteSpace(req.CodeNV))
+                {
+                    var tu = await _dbcontext.Users.FirstOrDefaultAsync(x => x.CodeUser == req.CodeNV);
 
-                var data = _mapper.Map<List<AttendanceLog>>(users);
+                    if (tu == null)
+                    {
+                        res.Message = "Không tồn tại nhân viên mã " + req.CodeNV;
+                        res.Status = "WARNING";
+                        return res;
+                    }
 
-                var paging = new PagingResponse<AttendanceLog>
+                    empCode = tu.Stt.ToString();
+                }
+
+                var fromDate = req.FromDate.Date;
+                var toDate = req.ToDate.Date.AddDays(1);
+
+                var query = _dbcontext.AttendanceLogs
+                    .AsNoTracking()
+                    .Where(x =>
+                        x.CheckTime >= fromDate &&
+                        x.CheckTime < toDate);
+
+                if (!string.IsNullOrEmpty(empCode))
+                {
+                    query = query.Where(x => x.EmployeeCode == empCode);
+                }
+
+                var totalRecords = await query.CountAsync();
+
+                var logs = await query
+                    .OrderByDescending(x => x.CheckTime)
+                    .Skip((req.PageIndex - 1) * req.PageSize)
+                    .Take(req.PageSize)
+                    .ToListAsync();
+
+                var data = _mapper.Map<List<AttendanceLogResponse>>(logs);
+
+                var users = await _dbcontext.Users
+                    .AsNoTracking()
+                    .ToListAsync();
+
+                foreach (var item in data)
+                {
+                    var user = users.FirstOrDefault(
+                        x => x.Stt.ToString() == item.EmployeeCode);
+
+                    if (user != null)
+                    {
+                        item.FullName = user.FullName;
+                        item.Department = user.PhongBan;
+                        item.CodeUser = user.CodeUser;
+                    }
+                }
+
+                var paging = new PagingResponse<AttendanceLogResponse>
                 {
                     Data = data,
                     TotalRecords = totalRecords,
@@ -1119,8 +1168,41 @@ namespace WMS.Services.Service
 
                 return res;
             }
+            catch (Exception ex)
+            {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<CountThongKeChamCong>> GetCountThongkeChamCong()
+        {
+            CommonResponseModel<CountThongKeChamCong> res = new CommonResponseModel<CountThongKeChamCong>();
+            try {
+                DateTime now = DateTime.Now;
+                DateTime fromDate = new DateTime(now.Year, now.Month, 1);
+                DateTime toDate = fromDate.AddMonths(1).AddSeconds(-1);
+
+                DateTime startDay = DateTime.Today;
+
+                DateTime endDay = DateTime.Today.AddDays(1).AddSeconds(-1);
+
+                List<AttendanceLog> lst = await _dbcontext.AttendanceLogs.Where(x => x.CheckTime > fromDate && x.CheckTime <= toDate).ToListAsync();
+                CountThongKeChamCong resu = new CountThongKeChamCong();
+                resu.CountInMonth = lst.Count;
+                resu.CountToDay = lst.Where(x => x.CheckTime >= startDay && x.CheckTime <= endDay).Count();
+                resu.CountLateToDay = 0;
+                resu.CountLateMonth = 0;
+
+                res.Message = "Thành công";
+                res.Status = "SUCCESS";
+                res.Data = resu;
+                return res;
+
+            }
             catch (Exception ex) {
-                res.Status = "Lỗi " + ex.Message;
+                res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;
             }

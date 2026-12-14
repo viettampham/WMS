@@ -454,6 +454,10 @@ namespace WMS.Controllers
             return Ok(res);
         }
 
-
+        [HttpGet("get-thong-ke-cham-cong")]
+        public async Task<IActionResult> GetThongKeChamCong() {
+            var res = await _userService.GetCountThongkeChamCong();
+            return Ok(res);
+        }
     }
 }
