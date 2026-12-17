@@ -442,7 +442,8 @@ namespace WMS.Controllers
         }
 
         [HttpGet("sync-attendance-logs")]
-        public async Task<IActionResult> SyncAttendanceLog() {
+        public async Task<IActionResult> SyncAttendanceLog()
+        {
             var res = await _userService.SyncAttendanceLog();
             return Ok(res);
         }
@@ -459,5 +460,6 @@ namespace WMS.Controllers
             var res = await _userService.GetCountThongkeChamCong();
             return Ok(res);
         }
+
     }
 }

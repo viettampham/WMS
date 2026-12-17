@@ -898,51 +898,95 @@ namespace WMS.Services.Service
 
         public async Task<CommonResponseModel<string>> SyncAttendanceLog()
         {
-            CommonResponseModel<string> res = new CommonResponseModel<string>();
+            CommonResponseModel<string> res = new();
+
             string MachineIP = "192.168.1.50";
             int MachinePort = 4370;
             int MachineNumber = 1;
 
-            DateTime? latestCheckTime = await _dbcontext.AttendanceLogs.MaxAsync(x => (DateTime?)x.CheckTime);
-
             DateTime toDate = DateTime.Now;
+
+            // Đọc chồng lấn 3 ngày để tránh bỏ sót log về muộn.
+            // Lần đầu đồng bộ lấy từ 01/12/2026.
+
+            DateTime firstSyncDate = new DateTime(2026, 12, 1);
+
+            DateTime? latestCheckTime = await _dbcontext.AttendanceLogs
+                .Where(x =>
+                    x.MachineIp == MachineIP &&
+                    x.MachineNumber == MachineNumber)
+                .MaxAsync(x => (DateTime?)x.CheckTime);
+
+            DateTime fromDate = latestCheckTime.HasValue
+                ? latestCheckTime.Value.AddDays(-3)
+                : firstSyncDate;
+
+            if (fromDate < firstSyncDate)
+                fromDate = firstSyncDate;
 
             CZKEM? zk = null;
             bool connected = false;
+
             try
             {
+                // 1. Lấy danh sách nhân viên từ UserInfoWiseEye
+                var userInfos = await _dbcontext.UserInfoWiseEyes
+                    .AsNoTracking()
+                    .Select(x => new
+                    {
+                        x.UserEnrollNumber,
+                        x.UserFullCode,
+                        x.UserFullName
+                    })
+                    .ToListAsync();
+
+                // Dictionary giúp tìm nhân viên nhanh hơn
+                var userDictionary = userInfos
+                    .GroupBy(x => x.UserEnrollNumber.ToString().Trim())
+                    .ToDictionary(
+                        g => g.Key,
+                        g => g.First()
+                    );
+
+                // 2. Kết nối máy chấm công
                 zk = new CZKEM();
 
-                // 1. Kết nối máy chấm công
                 connected = zk.Connect_Net(MachineIP, MachinePort);
 
                 if (!connected)
                 {
-                    res.Message = "Không kết nối được máy chấm công.";
+                    int errorCode = 0;
+                    zk.GetLastError(ref errorCode);
+
+                    res.Message =
+                        $"Không kết nối được máy chấm công. Error: {errorCode}";
                     res.Status = "ERROR";
+
                     return res;
                 }
 
-                // 2. Đọc lịch sử chấm công từ máy
+                // 3. Đọc dữ liệu chấm công
                 bool readSuccess = zk.ReadGeneralLogData(MachineNumber);
 
                 if (!readSuccess)
                 {
                     res.Message = "Không đọc được dữ liệu chấm công từ máy.";
                     res.Status = "ERROR";
+
                     return res;
                 }
 
-                // 3. Lấy dữ liệu đã tồn tại trong khoảng thời gian
+                // 4. Lấy dữ liệu chấm công đã tồn tại
                 var existingLogs = await _dbcontext.AttendanceLogs
                     .AsNoTracking()
                     .Where(x =>
                         x.MachineIp == MachineIP &&
                         x.MachineNumber == MachineNumber &&
-                        x.CheckTime >= latestCheckTime &&
+                        x.CheckTime >= fromDate &&
                         x.CheckTime <= toDate)
                     .Select(x => new
                     {
+                        x.EnrollNumber,
                         x.EmployeeCode,
                         x.VerifyMode,
                         x.InOutMode,
@@ -951,10 +995,15 @@ namespace WMS.Services.Service
                     })
                     .ToListAsync();
 
-                // Tạo tập hợp để kiểm tra dữ liệu trùng
+                // Hỗ trợ cả dữ liệu cũ:
+                // EmployeeCode trước đây lưu mã đăng ký trên máy.
                 var existingKeys = existingLogs
                     .Select(x => (
-                        x.EmployeeCode,
+                        EnrollNumber: (
+                            !string.IsNullOrWhiteSpace(x.EnrollNumber)
+                                ? x.EnrollNumber
+                                : x.EmployeeCode
+                        )?.Trim() ?? "",
                         x.VerifyMode,
                         x.InOutMode,
                         x.CheckTime,
@@ -964,15 +1013,17 @@ namespace WMS.Services.Service
 
                 var newLogs = new List<AttendanceLog>();
 
-                // 4. Đọc từng bản ghi từ máy
+                // 5. Đọc từng bản ghi từ máy
                 string enrollNumber;
                 int verifyMode;
                 int inOutMode;
-                int year, month, day, hour, minute, second;
+                int year, month, day;
+                int hour, minute, second;
                 int workCode = 0;
 
                 int totalRead = 0;
                 int totalSkipped = 0;
+                int totalNotFound = 0;
 
                 while (zk.SSR_GetGeneralLogData(
                     MachineNumber,
@@ -1004,39 +1055,60 @@ namespace WMS.Services.Service
                         continue;
                     }
 
-                    // Chỉ lấy từ 01/12/2026 đến hiện tại
-                    if (checkTime < latestCheckTime || checkTime > toDate)
+                    // Chỉ lấy dữ liệu trong khoảng cần đồng bộ
+                    if (checkTime < fromDate || checkTime > toDate)
                         continue;
 
-                    string employeeCode = enrollNumber?.Trim() ?? "";
+                    string enrollCode = enrollNumber?.Trim() ?? "";
 
-                    if (string.IsNullOrWhiteSpace(employeeCode))
+                    if (string.IsNullOrWhiteSpace(enrollCode))
                     {
                         totalSkipped++;
                         continue;
                     }
 
+                    // 6. Map thông tin nhân viên
+                    userDictionary.TryGetValue(
+                        enrollCode,
+                        out var user
+                    );
+
+                    string? employeeCode = user?.UserFullCode?.Trim();
+                    string? fullName = user?.UserFullName?.Trim();
+
+                    if (user == null)
+                    {
+                        totalNotFound++;
+                    }
+
+                    // 7. Kiểm tra dữ liệu trùng
                     var key = (
-                        employeeCode,
+                        enrollCode,
                         (int?)verifyMode,
                         (int?)inOutMode,
                         checkTime,
                         (int?)workCode
                     );
 
-                    // Bỏ qua bản ghi đã tồn tại
-                    if (existingKeys.Contains(key))
-                        continue;
-
-                    // Bỏ qua bản ghi trùng trong chính lần đồng bộ này
                     if (!existingKeys.Add(key))
+                    {
+                        totalSkipped++;
                         continue;
+                    }
 
+                    // 8. Thêm dữ liệu mới
                     newLogs.Add(new AttendanceLog
                     {
                         MachineIp = MachineIP,
                         MachineNumber = MachineNumber,
-                        EmployeeCode = employeeCode,
+
+                        EnrollNumber = enrollCode,
+
+                        // Chỉ lưu mã chính thức nếu map được
+                        EmployeeCode = employeeCode ?? "",
+
+                        FullName = fullName,
+
                         VerifyMode = verifyMode,
                         InOutMode = inOutMode,
                         CheckTime = checkTime,
@@ -1045,28 +1117,38 @@ namespace WMS.Services.Service
                     });
                 }
 
-                // 5. Lưu dữ liệu mới vào SQL Server
+                // 9. Lưu dữ liệu vào SQL Server
                 if (newLogs.Count > 0)
                 {
                     await _dbcontext.AttendanceLogs.AddRangeAsync(newLogs);
 
-                    HisSyncAttendanceLog newi = new HisSyncAttendanceLog();
-                    newi.DateSync = DateTime.Now;
-                    newi.TotalRecordsSync = newLogs.Count;
+                    HisSyncAttendanceLog history = new()
+                    {
+                        DateSync = DateTime.Now,
+                        TotalRecordsSync = newLogs.Count
+                    };
 
-                    await _dbcontext.HisSyncAttendanceLogs.AddAsync(newi);
+                    await _dbcontext.HisSyncAttendanceLogs.AddAsync(history);
 
                     await _dbcontext.SaveChangesAsync();
                 }
 
-                res.Message = "Đồng bộ dữ liệu chấm công thành công.";
                 res.Status = "SUCCESS";
+
+                res.Message =
+                    $"Đồng bộ thành công. " +
+                    $"Tổng bản ghi đọc: {totalRead}. " +
+                    $"Bản ghi mới: {newLogs.Count}. " +
+                    $"Bản ghi bỏ qua: {totalSkipped}. " +
+                    $"Không tìm thấy nhân viên: {totalNotFound}.";
+
                 return res;
             }
             catch (Exception ex)
             {
-                res.Status = "Lỗi " + ex.Message;
+                res.Message = "Lỗi đồng bộ: " + ex.Message;
                 res.Status = "ERROR";
+
                 return res;
             }
             finally
@@ -1091,28 +1173,12 @@ namespace WMS.Services.Service
             }
         }
 
-        public async Task<CommonResponseModel<PagingResponse<AttendanceLogResponse>>>GetPagingAttendanceLog(GetPagingAttendanceLog req)
+        public async Task<CommonResponseModel<PagingResponse<AttendanceLogResponse>>> GetPagingAttendanceLog(GetPagingAttendanceLog req)
         {
             var res = new CommonResponseModel<PagingResponse<AttendanceLogResponse>>();
 
             try
             {
-                string empCode = "";
-
-                if (!string.IsNullOrWhiteSpace(req.CodeNV))
-                {
-                    var tu = await _dbcontext.Users.FirstOrDefaultAsync(x => x.CodeUser == req.CodeNV);
-
-                    if (tu == null)
-                    {
-                        res.Message = "Không tồn tại nhân viên mã " + req.CodeNV;
-                        res.Status = "WARNING";
-                        return res;
-                    }
-
-                    empCode = tu.Stt.ToString();
-                }
-
                 var fromDate = req.FromDate.Date;
                 var toDate = req.ToDate.Date.AddDays(1);
 
@@ -1120,12 +1186,7 @@ namespace WMS.Services.Service
                     .AsNoTracking()
                     .Where(x =>
                         x.CheckTime >= fromDate &&
-                        x.CheckTime < toDate);
-
-                if (!string.IsNullOrEmpty(empCode))
-                {
-                    query = query.Where(x => x.EmployeeCode == empCode);
-                }
+                        x.CheckTime < toDate && (x.EmployeeCode.Contains(req.CodeNV) || String.IsNullOrEmpty(req.CodeNV)));
 
                 var totalRecords = await query.CountAsync();
 
@@ -1179,7 +1240,8 @@ namespace WMS.Services.Service
         public async Task<CommonResponseModel<CountThongKeChamCong>> GetCountThongkeChamCong()
         {
             CommonResponseModel<CountThongKeChamCong> res = new CommonResponseModel<CountThongKeChamCong>();
-            try {
+            try
+            {
                 DateTime now = DateTime.Now;
                 DateTime fromDate = new DateTime(now.Year, now.Month, 1);
                 DateTime toDate = fromDate.AddMonths(1).AddSeconds(-1);
@@ -1201,7 +1263,8 @@ namespace WMS.Services.Service
                 return res;
 
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;

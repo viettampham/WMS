@@ -22,4 +22,16 @@ public partial class AttendanceLog
     public int? WorkCode { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    public string? EnrollNumber { get; set; }
+
+    public string? FullName { get; set; }
+
+    public string? AttendanceStatus { get; set; }
+
+    public int? LateMinutes { get; set; }
+
+    public int? EarlyLeaveMinutes { get; set; }
+
+    public string? WorkShift { get; set; }
 }

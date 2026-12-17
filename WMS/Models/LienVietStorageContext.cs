@@ -79,6 +79,10 @@ public partial class LienVietStorageContext : DbContext
 
     public virtual DbSet<User> Users { get; set; }
 
+    public virtual DbSet<UserInfoWiseEye> UserInfoWiseEyes { get; set; }
+
+    public virtual DbSet<WorkShift> WorkShifts { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AggregatedCounter>(entity =>
@@ -98,16 +102,20 @@ public partial class LienVietStorageContext : DbContext
             entity.HasKey(e => e.Id).HasName("PK__Attendan__3214EC27F418260B");
 
             entity.Property(e => e.Id).HasColumnName("ID");
+            entity.Property(e => e.AttendanceStatus).HasMaxLength(50);
             entity.Property(e => e.CheckTime).HasPrecision(0);
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(getdate())");
             entity.Property(e => e.EmployeeCode).HasMaxLength(50);
+            entity.Property(e => e.EnrollNumber).HasMaxLength(10);
+            entity.Property(e => e.FullName).HasMaxLength(50);
             entity.Property(e => e.MachineIp)
                 .HasMaxLength(50)
                 .IsUnicode(false)
                 .HasColumnName("MachineIP");
             entity.Property(e => e.MachineNumber).HasDefaultValue(1);
+            entity.Property(e => e.WorkShift).HasMaxLength(20);
         });
 
         modelBuilder.Entity<Audit>(entity =>
@@ -521,6 +529,32 @@ public partial class LienVietStorageContext : DbContext
                 .HasForeignKey(d => d.RoleLevel)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_User_Role");
+        });
+
+        modelBuilder.Entity<UserInfoWiseEye>(entity =>
+        {
+            entity.HasKey(e => e.UserEnrollNumber);
+
+            entity.ToTable("UserInfoWiseEye");
+
+            entity.Property(e => e.UserEnrollNumber).ValueGeneratedNever();
+            entity.Property(e => e.UserCardNo).HasMaxLength(20);
+            entity.Property(e => e.UserFullCode).HasMaxLength(10);
+            entity.Property(e => e.UserFullName).HasMaxLength(50);
+        });
+
+        modelBuilder.Entity<WorkShift>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("PK__WorkShif__3214EC07087BD0DD");
+
+            entity.HasIndex(e => e.ShiftCode, "UQ__WorkShif__9377D56258A7D144").IsUnique();
+
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysdatetime())");
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.ShiftCode)
+                .HasMaxLength(30)
+                .IsUnicode(false);
+            entity.Property(e => e.ShiftName).HasMaxLength(100);
         });
 
         OnModelCreatingPartial(modelBuilder);
