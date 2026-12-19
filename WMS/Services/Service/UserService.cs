@@ -1186,7 +1186,7 @@ namespace WMS.Services.Service
                     .AsNoTracking()
                     .Where(x =>
                         x.CheckTime >= fromDate &&
-                        x.CheckTime < toDate && (x.EmployeeCode.Contains(req.CodeNV) || String.IsNullOrEmpty(req.CodeNV)));
+                        x.CheckTime <= toDate && (x.FullName.Contains(req.FullName) || String.IsNullOrEmpty(req.FullName)));
 
                 var totalRecords = await query.CountAsync();
 

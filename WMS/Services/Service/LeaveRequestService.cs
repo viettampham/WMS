@@ -173,7 +173,7 @@ namespace WMS.Services.Service
                     .AddTicks(-1);
 
                 var status = req.StatusDone == "DONE"
-                    ? new[] { "Đã phê duyệt", "Hoàn thành" }
+                    ? new[] { "Đã phê duyệt", "Hoàn thành", "Đã tiếp nhận" }
                     : new[] { "Đăng ký số", "Phát hành", "Đã xác nhận" };
 
                 var query = _context.LeaveRequests
@@ -426,30 +426,36 @@ namespace WMS.Services.Service
                 List<PendingAsignee> resu = new List<PendingAsignee>();
                 User u = await _context.Users.Where(x => x.CodeUser == codeuser).FirstOrDefaultAsync();
 
-                if (u.RoleLevel >= 4)
+                //if (u.RoleLevel >= 4)
+                //{
+                //    resu = await _context.Users.Where(x => (x.RoleLevel == u.RoleLevel - 1) && x.PhongBan == u.PhongBan).Select(x => new PendingAsignee()
+                //    {
+                //        Code = x.CodeUser,
+                //        Name = x.FullName
+                //    }).ToListAsync();
+                //    if (resu.Count == 0)
+                //    {
+                //        resu = await _context.Users.Where(x => (x.RoleLevel == u.RoleLevel - 2) && x.PhongBan == u.PhongBan).Select(x => new PendingAsignee()
+                //        {
+                //            Code = x.CodeUser,
+                //            Name = x.FullName
+                //        }).ToListAsync();
+                //    }
+                //}
+                //else if (u.RoleLevel == 3)
+                //{
+                //    resu = await _context.Users.Where(x => (x.RoleLevel == 3) && x.PhongBan == "Hành chính nhân sự").Select(x => new PendingAsignee()
+                //    {
+                //        Code = x.CodeUser,
+                //        Name = x.FullName
+                //    }).ToListAsync();
+                //}
+
+                resu = await _context.Users.Where(x => (x.CodeUser == u.DirectManagerCode) && x.PhongBan == u.PhongBan).Select(x => new PendingAsignee()
                 {
-                    resu = await _context.Users.Where(x => (x.RoleLevel == u.RoleLevel - 1) && x.PhongBan == u.PhongBan).Select(x => new PendingAsignee()
-                    {
-                        Code = x.CodeUser,
-                        Name = x.FullName
-                    }).ToListAsync();
-                    if (resu.Count == 0)
-                    {
-                        resu = await _context.Users.Where(x => (x.RoleLevel == u.RoleLevel - 2) && x.PhongBan == u.PhongBan).Select(x => new PendingAsignee()
-                        {
-                            Code = x.CodeUser,
-                            Name = x.FullName
-                        }).ToListAsync();
-                    }
-                }
-                else if (u.RoleLevel == 3)
-                {
-                    resu = await _context.Users.Where(x => (x.RoleLevel == 3) && x.PhongBan == "Hành chính nhân sự").Select(x => new PendingAsignee()
-                    {
-                        Code = x.CodeUser,
-                        Name = x.FullName
-                    }).ToListAsync();
-                }
+                    Code = x.CodeUser,
+                    Name = x.FullName
+                }).ToListAsync();
 
                 res.Message = "Thành công";
                 res.Status = "SUCCESS";
