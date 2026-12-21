@@ -906,7 +906,7 @@ namespace WMS.Services.Service
 
             DateTime toDate = DateTime.Now;
 
-            // Đọc chồng lấn 3 ngày để tránh bỏ sót log về muộn.
+            // Đọc chồng lấn 1 ngày để tránh bỏ sót log về muộn.
             // Lần đầu đồng bộ lấy từ 01/12/2026.
 
             DateTime firstSyncDate = new DateTime(2026, 12, 1);
@@ -918,7 +918,7 @@ namespace WMS.Services.Service
                 .MaxAsync(x => (DateTime?)x.CheckTime);
 
             DateTime fromDate = latestCheckTime.HasValue
-                ? latestCheckTime.Value.AddDays(-3)
+                ? latestCheckTime.Value.AddDays(-1)
                 : firstSyncDate;
 
             if (fromDate < firstSyncDate)
@@ -1270,6 +1270,7 @@ namespace WMS.Services.Service
                 return res;
             }
         }
+
     }
 
 }
