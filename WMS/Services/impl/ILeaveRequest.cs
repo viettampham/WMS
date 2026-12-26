@@ -1,5 +1,6 @@
 ﻿using WMS.Models;
 using WMS.Models.Request.LeaveRequest;
+using WMS.Models.Request.Notification;
 using WMS.Models.Response.Common;
 using WMS.Models.Response.LeaveRequest;
 using WMS.Models.Response.User;
@@ -45,5 +46,13 @@ namespace WMS.Services.impl
         Task<CommonResponseModel<PendingAsignee>> GetAssigneDepart(string codeuser);
 
         Task<byte[]> ExportDonNghiPhepToWord(string codeleave);
+
+        Task<CommonResponseModel<Notification>> GetNotification(string codeuser);
+
+        Task<CommonResponseModel<string>> ClearIsReadNotification(ClearNotification req);
+
+        Task<CommonResponseModel<Notification>> GetDsNotification(string codeuser);
+
+        Task<CommonResponseModel<string>> MarkNotificationRead(int id);
     }
 }

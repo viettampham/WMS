@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using WMS.Models.Request.LeaveRequest;
+using WMS.Models.Request.Notification;
 using WMS.Services.impl;
 
 namespace WMS.Controllers
@@ -24,7 +25,7 @@ namespace WMS.Controllers
         [HttpPost("get-list")]
         public async Task<IActionResult> GetDS(GetLeaveRequest req) {
             var res = await _leaveRequest.GetLeave(req);
-            return Ok(res); 
+            return Ok(res);
         }
 
         [HttpGet("get-leavetype")]
@@ -35,19 +36,19 @@ namespace WMS.Controllers
         }
 
         [HttpGet("get-leave-by-code")]
-        public async Task<IActionResult> GetLeaveByCode(string code) { 
+        public async Task<IActionResult> GetLeaveByCode(string code) {
             var res = await _leaveRequest.GetLeaveByCode(code);
             return Ok(res);
         }
 
         [HttpPost("phat-hanh-don")]
-        public async Task<IActionResult> PhatHanhDon(PhatHanhDon req) { 
+        public async Task<IActionResult> PhatHanhDon(PhatHanhDon req) {
             var res = await _leaveRequest.PhatHanhDon(req);
             return Ok(res);
         }
 
         [HttpGet("get-assigne-pending")]
-        public async Task<IActionResult> GetpendingAsignee(string codeuser) { 
+        public async Task<IActionResult> GetpendingAsignee(string codeuser) {
             var res = await _leaveRequest.GetPendingAsigneeByCurrentStep(codeuser);
             return Ok(res);
         }
@@ -59,7 +60,7 @@ namespace WMS.Controllers
         }
 
         [HttpPost("get-pending-currentstep")]
-        public async Task<IActionResult> GetPendingCurrentStep(GetpaingLeaveApprovePending req) { 
+        public async Task<IActionResult> GetPendingCurrentStep(GetpaingLeaveApprovePending req) {
             var res = await _leaveRequest.GetDsPendingApproveByCodeUser(req);
             return Ok(res);
         }
@@ -101,13 +102,13 @@ namespace WMS.Controllers
         }
 
         [HttpPost("manager-reject-leave")]
-        public async Task<IActionResult> managerRejectleave(RejectLeaveRequets req) { 
+        public async Task<IActionResult> managerRejectleave(RejectLeaveRequets req) {
             var res = await _leaveRequest.ManagerRejectLeave(req);
             return Ok(res);
         }
 
         [HttpGet("get-infor-leave-user")]
-        public async Task<IActionResult> GetInforLeaveUser(string code) { 
+        public async Task<IActionResult> GetInforLeaveUser(string code) {
             var res = await _leaveRequest.GetInfoLeaveUser(code);
             return Ok(res);
         }
@@ -148,8 +149,32 @@ namespace WMS.Controllers
         }
 
         [HttpPost("cancle-leaver-request")]
-        public async Task<IActionResult> CancelLeaveRequest(HuyTiepNhanDon req) { 
+        public async Task<IActionResult> CancelLeaveRequest(HuyTiepNhanDon req) {
             var res = await _leaveRequest.CancelLeaveRequest(req);
+            return Ok(res);
+        }
+
+        [HttpGet("get-notification")]
+        public async Task<IActionResult> GetNotification(string codeuser) {
+            var res = await _leaveRequest.GetNotification(codeuser);
+            return Ok(res);
+        }
+
+        [HttpPost("mark-read")]
+        public async Task<IActionResult> MarkRead(ClearNotification req) {
+            var res = await _leaveRequest.ClearIsReadNotification(req);
+            return Ok(res);
+        }
+
+        [HttpGet("get-ds-notification")]
+        public async Task<IActionResult> GetDsNotification(string codeuser) {
+            var res = await _leaveRequest.GetDsNotification(codeuser);
+            return Ok(res);
+        }
+
+        [HttpGet("mark-notification-reader")]
+        public async Task<IActionResult> MarkNotificationReader(int id) {
+            var res = await _leaveRequest.MarkNotificationRead(id);
             return Ok(res);
         }
     }

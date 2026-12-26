@@ -59,6 +59,8 @@ public partial class LienVietStorageContext : DbContext
 
     public virtual DbSet<LogApprove> LogApproves { get; set; }
 
+    public virtual DbSet<Notification> Notifications { get; set; }
+
     public virtual DbSet<OperationStandard> OperationStandards { get; set; }
 
     public virtual DbSet<PathConfig> PathConfigs { get; set; }
@@ -380,6 +382,18 @@ public partial class LienVietStorageContext : DbContext
             entity.Property(e => e.Comment).HasMaxLength(100);
         });
 
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.ToTable("Notification");
+
+            entity.Property(e => e.MenuName).HasMaxLength(50);
+            entity.Property(e => e.MessageText).HasMaxLength(300);
+            entity.Property(e => e.PendingCode).HasMaxLength(10);
+            entity.Property(e => e.SenderCode).HasMaxLength(10);
+            entity.Property(e => e.SenderName).HasMaxLength(50);
+            entity.Property(e => e.TimeNotice).HasColumnType("datetime");
+        });
+
         modelBuilder.Entity<OperationStandard>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PK_HangMuc");
@@ -550,11 +564,15 @@ public partial class LienVietStorageContext : DbContext
             entity.HasIndex(e => e.ShiftCode, "UQ__WorkShif__9377D56258A7D144").IsUnique();
 
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysdatetime())");
+            entity.Property(e => e.EndCheckIn).HasPrecision(0);
+            entity.Property(e => e.EndCheckOut).HasPrecision(0);
             entity.Property(e => e.IsActive).HasDefaultValue(true);
             entity.Property(e => e.ShiftCode)
                 .HasMaxLength(30)
                 .IsUnicode(false);
             entity.Property(e => e.ShiftName).HasMaxLength(100);
+            entity.Property(e => e.StartCheckIn).HasPrecision(0);
+            entity.Property(e => e.StartCheckOut).HasPrecision(0);
         });
 
         OnModelCreatingPartial(modelBuilder);

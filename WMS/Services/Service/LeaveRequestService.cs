@@ -7,6 +7,7 @@ using System.Net.NetworkInformation;
 using WMS.Models;
 using WMS.Models.Enum;
 using WMS.Models.Request.LeaveRequest;
+using WMS.Models.Request.Notification;
 using WMS.Models.Response.Common;
 using WMS.Models.Response.LeaveRequest;
 using WMS.Models.Response.User;
@@ -60,6 +61,16 @@ namespace WMS.Services.Service
                         Comment = req.Comment,
                         ActionTime = DateTime.Now
                     };
+
+                    Notification nof = new Notification();
+                    nof.MenuName = "Danh sách phiếu";
+                    nof.PendingCode = lr.UserCode;
+                    nof.MessageText = "Đơn nghỉ phép " + lr.Code + " bị từ chối";
+                    nof.TimeNotice = DateTime.Now;
+                    nof.SenderCode = req.CodeAction;
+                    nof.IsRead = false;
+
+                    await _context.Notifications.AddAsync(nof);
 
                     await _context.LogApproves.AddAsync(log);
                     await _context.SaveChangesAsync();
@@ -549,6 +560,16 @@ namespace WMS.Services.Service
                         ActionTime = DateTime.Now
                     };
                     lstLog.Add(log);
+
+                    Notification nof = new Notification();
+                    nof.MenuName = "Phê duyệt nghỉ phép";
+                    nof.PendingCode = tget.PendingAsigneeCode;
+                    nof.MessageText = "Đơn nghỉ phép " + tget.Code + " đang chờ bạn xác nhận";
+                    nof.TimeNotice = DateTime.Now;
+                    nof.SenderCode = req.CodeUserPhatHanh;
+                    nof.IsRead = false;
+
+                    await _context.Notifications.AddAsync(nof);
                 }
                 else if (upl.RoleLevel == 4)
                 {
@@ -573,6 +594,18 @@ namespace WMS.Services.Service
                     };
                     lstLog.Add(log);
                     lstLog.Add(log2);
+
+                    Notification nof = new Notification();
+                    nof.MenuName = "Phê duyệt nghỉ phép";
+                    nof.PendingCode = tget.PendingAsigneeCode;
+                    nof.MessageText = "Đơn nghỉ phép " + tget.Code + " đang chờ bạn phê duyệt";
+                    nof.TimeNotice = DateTime.Now;
+                    nof.SenderCode = req.CodeUserPhatHanh;
+                    nof.IsRead = false;
+
+                    await _context.Notifications.AddAsync(nof);
+
+
                 }
                 else if (upl.RoleLevel == 3)
                 {
@@ -610,7 +643,19 @@ namespace WMS.Services.Service
                     lstLog.Add(log);
                     lstLog.Add(log2);
                     lstLog.Add(log3);
+
+                    Notification nof = new Notification();
+                    nof.MenuName = "Tiếp nhận nghỉ phép";
+                    nof.PendingCode = tget.PendingAsigneeCode;
+                    nof.MessageText = "Đơn nghỉ phép " + tget.Code + " đang chờ bạn tiếp nhận";
+                    nof.TimeNotice = DateTime.Now;
+                    nof.SenderCode = req.CodeUserPhatHanh;
+                    nof.IsRead = false;
+
+                    await _context.Notifications.AddAsync(nof);
                 }
+
+
 
                 await _context.LogApproves.AddRangeAsync(lstLog);
                 await _context.SaveChangesAsync();
@@ -679,6 +724,16 @@ namespace WMS.Services.Service
                     ActionTime = DateTime.Now
                 };
 
+                Notification nof = new Notification();
+                nof.MenuName = "Danh sách phiếu";
+                nof.PendingCode = tget.UserCode;
+                nof.MessageText = "Đơn nghỉ phép " + tget.Code + " bị từ chối";
+                nof.TimeNotice = DateTime.Now;
+                nof.SenderCode = req.CodeReject;
+                nof.IsRead = false;
+
+                await _context.Notifications.AddAsync(nof);
+
                 await _context.LogApproves.AddAsync(log);
                 await _context.SaveChangesAsync();
 
@@ -745,6 +800,16 @@ namespace WMS.Services.Service
                     Comment = "",
                     ActionTime = DateTime.Now
                 };
+
+                Notification nof = new Notification();
+                nof.MenuName = "Phê duyệt nghỉ phép";
+                nof.PendingCode = tget.PendingAsigneeCode;
+                nof.MessageText = "Đơn nghỉ phép " + tget.Code + " chờ bạn xác nhận";
+                nof.TimeNotice = DateTime.Now;
+                nof.SenderCode = req.CodeApprover;
+                nof.IsRead = false;
+
+                await _context.Notifications.AddAsync(nof);
 
                 await _context.LogApproves.AddAsync(log);
                 await _context.SaveChangesAsync();
@@ -839,6 +904,16 @@ namespace WMS.Services.Service
                     lstLog.Add(log);
                 }
 
+                Notification nof = new Notification();
+                nof.MenuName = "Tiếp nhận nghỉ phép";
+                nof.PendingCode = tget.PendingAsigneeCode;
+                nof.MessageText = "Đơn nghỉ phép " + tget.Code + " chờ bạn tiếp nhận";
+                nof.TimeNotice = DateTime.Now;
+                nof.SenderCode = req.CodeApprover;
+                nof.IsRead = false;
+
+                await _context.Notifications.AddAsync(nof);
+
                 tget.Status = "Đã phê duyệt";
                 tget.CurrentStep = 4;
                 tget.Message = "Hoàn thành";
@@ -884,8 +959,8 @@ namespace WMS.Services.Service
 
                 List<LeaveRequest> lst = await _context.LeaveRequests.Where(x => x.FromDate >= frDate && x.FromDate <= toDate).ToListAsync();
                 ReportLeave rsult = new ReportLeave();
-                rsult.TotalLeaves = lst.Where(x => x.CurrentStep >= 2).Count();
-                rsult.LeaveApproveds = lst.Where(x => x.Status == "Đã phê duyệt").Count();
+                rsult.TotalLeaves = lst.Where(x => x.Status == "Phát hành" || x.Status == "Đã xác nhận" || x.Status == "Đã phê duyệt" || x.Status == "Đã tiếp nhận" || x.Status == "Từ chối" || x.Status == "Hoàn thành").Count();
+                rsult.LeaveApproveds = lst.Where(x => x.Status == "Đã phê duyệt" || x.Status == "Hoàn thành" || x.Status == "Đã tiếp nhận").Count();
                 rsult.LeavePendings = lst.Where(x => x.Status == "Phát hành" || x.Status == "Đã xác nhận").Count();
                 rsult.LeaveRefuseds = lst.Where(x => x.Status == "Từ chối").Count();
 
@@ -901,7 +976,9 @@ namespace WMS.Services.Service
                 var userDepartments = await _context.Users
                 .ToDictionaryAsync(x => x.CodeUser, x => x.PhongBan);
 
-                List<ReportByDepart> rpDepartment = lst
+                List<LeaveRequest> lstTopEmp = await _context.LeaveRequests.Where(x => x.FromDate >= frDate && x.FromDate <= toDate && (x.Status == "Hoàn thành" || x.Status == "Đã tiếp nhận" || x.Status == "Đã phê duyệt")).ToListAsync();
+
+                List<ReportByDepart> rpDepartment = lstTopEmp
                     .Select(x => new
                     {
                         x.UserCode,
@@ -922,10 +999,13 @@ namespace WMS.Services.Service
                                        .Sum(x => x.TotalDays),
                         Percentleave = totalEmployeesByDept.GetValueOrDefault(g.Key, 0) == 0
                         ? 0
-                        : g.Select(x => x.UserCode)
-                           .Distinct()
-                           .Count() * 100.0
-                           / totalEmployeesByDept.GetValueOrDefault(g.Key, 0)
+                        : Math.Round(
+                            g.Select(x => x.UserCode)
+                             .Distinct()
+                             .Count() * 100.0
+                             / totalEmployeesByDept.GetValueOrDefault(g.Key, 0),
+                            2
+                        )
                     }).ToList();
 
                 rsult.ReportByDeparts = rpDepartment;
@@ -939,7 +1019,7 @@ namespace WMS.Services.Service
                         x.PhongBan
                     });
 
-                List<TopLeaveEmpl> topLeaveEmpls = lst
+                List<TopLeaveEmpl> topLeaveEmpls = lstTopEmp
                 .GroupBy(x => x.UserCode)
                 .Select(g =>
                 {
@@ -1211,6 +1291,17 @@ namespace WMS.Services.Service
                     ActionTime = DateTime.Now
                 };
 
+
+                Notification nof = new Notification();
+                nof.MenuName = "Danh sách phiếu";
+                nof.PendingCode = tget.UserCode;
+                nof.MessageText = "Đơn nghỉ phép " + tget.Code + " bị từ chối";
+                nof.TimeNotice = DateTime.Now;
+                nof.SenderCode = req.CodeReject;
+                nof.IsRead = false;
+
+                await _context.Notifications.AddAsync(nof);
+
                 await _context.LogApproves.AddAsync(log);
                 await _context.SaveChangesAsync();
 
@@ -1380,6 +1471,16 @@ namespace WMS.Services.Service
                     ActionTime = DateTime.Now
                 };
 
+                Notification nof = new Notification();
+                nof.MenuName = "Danh sách phiếu";
+                nof.PendingCode = tget.UserCode;
+                nof.MessageText = "Đơn nghỉ phép " + tget.Code + " đã được tiếp nhận";
+                nof.TimeNotice = DateTime.Now;
+                nof.SenderCode = req.CodeUserTiepNhan;
+                nof.IsRead = false;
+
+                await _context.Notifications.AddAsync(nof);
+
                 await _context.LogApproves.AddAsync(log);
                 await _context.SaveChangesAsync();
 
@@ -1465,6 +1566,83 @@ namespace WMS.Services.Service
             }
             catch (Exception ex)
             {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<Notification>> GetNotification(string codeuser)
+        {
+            CommonResponseModel<Notification> res = new CommonResponseModel<Notification>();
+            try {
+                List<Notification> lst = await _context.Notifications.Where(x => x.PendingCode == codeuser && x.IsRead == false).ToListAsync();
+                res.Status = "SUCCESS";
+                res.Message = "Thành công";
+                res.ListData = lst;
+                return res;
+            }
+            catch (Exception ex) {
+                res.Status = "ERROR";
+                res.Message = "Lỗi " + ex.Message;
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<string>> ClearIsReadNotification(ClearNotification req)
+        {
+            CommonResponseModel<string> res = new CommonResponseModel<string>();
+            try {
+                List<Notification> lst = await _context.Notifications.Where(x => x.PendingCode == req.CodeUser && x.MenuName == req.MenuName).ToListAsync();
+                lst.ForEach(x =>
+                {
+                    x.IsRead = true;
+                });
+                await _context.SaveChangesAsync();
+
+                res.Message = "Đánh dấu đọc thành công";
+                res.Status = "SUCCESS";
+                return res;
+
+            }
+            catch (Exception ex) {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<Notification>> GetDsNotification(string codeuser)
+        {
+            CommonResponseModel<Notification> res = new CommonResponseModel<Notification>();
+            try {
+                List<Notification> lst = await _context.Notifications.Where(x => x.PendingCode == codeuser).OrderByDescending(x=>x.Id).Take(50).ToListAsync();
+
+                res.Message = "Lấy thông báo thành công";
+                res.Status = "SUCCESS";
+                res.ListData = lst;
+                return res;
+            }
+            catch (Exception ex) {
+                res.Message = "Lỗi " + ex.Message;
+                res.Status = "ERROR";
+                return res;
+            }
+        }
+
+        public async Task<CommonResponseModel<string>> MarkNotificationRead(int id)
+        {
+            CommonResponseModel<string> res = new CommonResponseModel<string>();
+            try {
+                Notification tget = await _context.Notifications.Where(x => x.Id == id).FirstOrDefaultAsync();
+                tget.IsRead = true;
+                await _context.SaveChangesAsync();
+
+                res.Message = "Đánh dấu thông báo đã đọc thành công";
+                res.Status = "SUCCESS";
+                return res;
+            }
+            catch (Exception ex) {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
                 return res;

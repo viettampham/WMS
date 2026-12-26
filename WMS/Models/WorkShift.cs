@@ -20,4 +20,12 @@ public partial class WorkShift
     public bool IsActive { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    public TimeOnly? StartCheckIn { get; set; }
+
+    public TimeOnly? EndCheckIn { get; set; }
+
+    public TimeOnly? StartCheckOut { get; set; }
+
+    public TimeOnly? EndCheckOut { get; set; }
 }
