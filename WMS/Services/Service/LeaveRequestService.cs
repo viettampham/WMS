@@ -113,8 +113,8 @@ namespace WMS.Services.Service
                 newi.Fullname = req.FullName;
                 newi.LeaveType = req.LeaveType;
                 newi.TypeShift = req.TypeShift;
-                newi.FromDate = req.FromDate;
-                newi.ToDate = req.ToDate;
+                //newi.FromDate = req.FromDate;
+                //newi.ToDate = req.ToDate;
                 newi.TotalDays = req.TotalDay;
                 newi.Reason = req.Reason;
                 newi.Status = req.Status;
@@ -126,6 +126,7 @@ namespace WMS.Services.Service
                 newi.MessageNotice = "Đăng ký đơn nghỉ phép thành công";
                 newi.PendingAsigneeName = await _context.Users.Where(x => x.CodeUser == req.PendingAsigneeCode).Select(x => x.FullName).FirstOrDefaultAsync();
                 newi.PendingAsigneeCode = req.PendingAsigneeCode;
+                newi.DayLeaves = req.DayLeaves;
 
                 User usr = await _context.Users.Where(x => x.CodeUser == req.AssigneeCode).FirstOrDefaultAsync();
                 if (usr != null) {
@@ -173,38 +174,60 @@ namespace WMS.Services.Service
 
         public async Task<CommonResponseModel<PagingResponse<LeaveRequest>>> GetDSLeave(GetpaingLeaveRequets req)
         {
-            CommonResponseModel<PagingResponse<LeaveRequest>> res = new CommonResponseModel<PagingResponse<LeaveRequest>>();
+            CommonResponseModel<PagingResponse<LeaveRequest>> res = new();
+
             try
             {
                 DateTime fromDate = Convert.ToDateTime(req.FromDate).Date;
-
-                DateTime toDate = Convert.ToDateTime(req.ToDate)
-                    .Date
-                    .AddDays(1)
-                    .AddTicks(-1);
+                DateTime toDate = Convert.ToDateTime(req.ToDate).Date;
 
                 var status = req.StatusDone == "DONE"
                     ? new[] { "Đã phê duyệt", "Hoàn thành", "Đã tiếp nhận" }
                     : new[] { "Đăng ký số", "Phát hành", "Đã xác nhận" };
 
+                // Bước 1: Lọc theo nhân viên và trạng thái trên SQL Server
                 var query = _context.LeaveRequests
-                .Where(x =>
-                    (string.IsNullOrEmpty(req.CodeUser) || x.UserCode == req.CodeUser) &&
-                    x.FromDate >= fromDate &&
-                    x.FromDate <= toDate &&
-                    (req.StatusDone == "ALL" || status.Contains(x.Status))
-                )
-                .OrderByDescending(x => x.Id);
+                    .AsNoTracking()
+                    .Where(x =>
+                        (string.IsNullOrEmpty(req.CodeUser) || x.UserCode == req.CodeUser) &&
+                        (req.StatusDone == "ALL" || status.Contains(x.Status))
+                    );
 
+                // Bước 2: Lấy dữ liệu về để xử lý DayLeaves
+                var leaves = await query.ToListAsync();
 
-                var totalRecords = query.Count();
+                // Bước 3: Lọc các đơn có ít nhất một ngày nghỉ thuộc khoảng tìm kiếm
+                var filteredLeaves = leaves
+                    .Where(x =>
+                        !string.IsNullOrWhiteSpace(x.DayLeaves) &&
+                        x.DayLeaves
+                            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                            .Any(day =>
+                                DateTime.TryParseExact(
+                                    day.Trim(),
+                                    "dd/MM/yyyy",
+                                    System.Globalization.CultureInfo.InvariantCulture,
+                                    System.Globalization.DateTimeStyles.None,
+                                    out DateTime leaveDate
+                                ) &&
+                                leaveDate.Date >= fromDate &&
+                                leaveDate.Date <= toDate
+                            )
+                    )
+                    .OrderByDescending(x => x.Id)
+                    .ToList();
 
-                var leaves = await query
-                .Skip((req.PageIndex - 1) * req.PageSize)
-                .Take(req.PageSize)
-                .ToListAsync();
+                // Bước 4: Tổng số bản ghi sau khi lọc
+                var totalRecords = filteredLeaves.Count;
 
-                var data = _mapper.Map<List<LeaveRequest>>(leaves);
+                // Bước 5: Phân trang
+                var pagedLeaves = filteredLeaves
+                    .Skip((req.PageIndex - 1) * req.PageSize)
+                    .Take(req.PageSize)
+                    .ToList();
+
+                // Bước 6: Mapping dữ liệu
+                var data = _mapper.Map<List<LeaveRequest>>(pagedLeaves);
 
                 var paging = new PagingResponse<LeaveRequest>
                 {
@@ -217,16 +240,14 @@ namespace WMS.Services.Service
                 res.Message = "Thành công";
                 res.Status = "SUCCESS";
                 res.Data = paging;
-
-                return res;
-
             }
             catch (Exception ex)
             {
                 res.Message = "Lỗi " + ex.Message;
                 res.Status = "ERROR";
-                return res;
             }
+
+            return res;
         }
 
         public async Task<CommonResponseModel<PagingResponse<LeaveResponse>>> GetDsPendingApproveByCodeUser(GetpaingLeaveApprovePending req)
@@ -413,6 +434,7 @@ namespace WMS.Services.Service
                 ds.MessageNotice = tar.MessageNotice;
                 ds.Assignee = tar.Assignee;
                 ds.AssigneeCode = tar.AssigneeCode;
+                ds.DayLeaves = tar.DayLeaves;
 
                 ds.LstLog = await _context.LogApproves.Where(x => x.LeaveRequestId == tar.Id).ToListAsync();
 

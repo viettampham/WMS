@@ -26,6 +26,7 @@
         public string? MessageNotice { get; set; }
         public string? Assignee { get; set; }
         public string? AssigneeCode { get; set; }
+        public string? DayLeaves { get; set; }
         public List<LogApprove> LstLog { get; set; }
 
     }

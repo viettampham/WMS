@@ -461,5 +461,11 @@ namespace WMS.Controllers
             return Ok(res);
         }
 
+        [HttpPost("gAuto-regis-lunch")]
+        public async Task<IActionResult> AutoRegisLunch() {
+            var res = await _userService.AutoRegisLunch();
+            return Ok(res);
+        }
+
     }
 }

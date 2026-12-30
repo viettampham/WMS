@@ -22,4 +22,6 @@ public partial class RegisForLunchDetail
     public DateTime? ImportDate { get; set; }
 
     public int? IdImportFile { get; set; }
+
+    public string? Reason { get; set; }
 }

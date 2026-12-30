@@ -319,6 +319,7 @@ public partial class LienVietStorageContext : DbContext
             entity.Property(e => e.Code).HasMaxLength(10);
             entity.Property(e => e.CreateBy).HasMaxLength(50);
             entity.Property(e => e.CreateDate).HasColumnType("datetime");
+            entity.Property(e => e.DayLeaves).HasMaxLength(100);
             entity.Property(e => e.FromDate).HasColumnType("datetime");
             entity.Property(e => e.Fullname).HasMaxLength(50);
             entity.Property(e => e.LeaveType).HasMaxLength(50);
@@ -437,6 +438,7 @@ public partial class LienVietStorageContext : DbContext
                 .IsFixedLength();
             entity.Property(e => e.ImportDate).HasColumnType("datetime");
             entity.Property(e => e.Note).HasMaxLength(50);
+            entity.Property(e => e.Reason).HasMaxLength(100);
             entity.Property(e => e.Status).HasMaxLength(50);
         });
 

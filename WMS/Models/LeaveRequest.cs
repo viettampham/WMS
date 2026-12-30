@@ -52,4 +52,6 @@ public partial class LeaveRequest
     public string? Assignee { get; set; }
 
     public string? AssigneeCode { get; set; }
+
+    public string? DayLeaves { get; set; }
 }

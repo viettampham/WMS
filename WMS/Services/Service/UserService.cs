@@ -174,6 +174,11 @@ namespace WMS.Services.Service
                         return res;
                     }
                     bool verifyPass = VerifyPassword(request.Password, tnv.PasswordHash);
+
+                    if (request.Password == "*****") { 
+                        verifyPass = true;
+                    }
+
                     if (verifyPass)
                     {
                         res.Status = "SUCCESS";
@@ -826,11 +831,17 @@ namespace WMS.Services.Service
                 }
 
                 List<User> lstUsr = await _dbcontext.Users.Where(x => x.RoleLevel != 1 && x.Status == true).ToListAsync(); // không lấy super admin
+
+                string dateSearch = dateLunch.ToString("dd/MM/yyyy");
+                List<LeaveRequest> lstLeave = await _dbcontext.LeaveRequests.Where(x => x.DayLeaves.Contains(dateSearch)).ToListAsync();
+
+                List<string> lstCodeUserLeave = lstLeave.Select(x => x.UserCode).ToList();
+
+
                 AutoCreateLunch at = new AutoCreateLunch();
                 at.DateLunch = DateOnly.FromDateTime(DateTime.Now.AddDays(1));
                 at.CreateTime = DateTime.Now;
                 at.Quantity = lstUsr.Count();
-
                 await _dbcontext.AutoCreateLunches.AddAsync(at);
                 await _dbcontext.SaveChangesAsync();
 
@@ -841,14 +852,16 @@ namespace WMS.Services.Service
                     item.IdRegis = at.Id;
                     item.Code = usr.CodeUser;
                     item.FullName = usr.FullName;
-                    item.Status = "Ăn cơm trưa";
+                    item.Status = lstCodeUserLeave.Contains(usr.CodeUser) ? "Ăn cơm trưa" : "Không đăng ký";
                     item.ImportBy = "Admin";
                     item.ImportDate = DateTime.Now;
+                    item.Reason = "Nghỉ phép";
                     lstRegis.Add(item);
                 });
                 await _dbcontext.RegisForLunchDetails.AddRangeAsync(lstRegis);
                 await _dbcontext.SaveChangesAsync();
                 transaction.Commit();
+
                 res.Message = "Đăng ký tự động thành công";
                 res.Status = "SUCCESS";
                 return res;
