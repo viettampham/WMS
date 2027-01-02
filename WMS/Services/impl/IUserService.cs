@@ -23,27 +23,27 @@ namespace WMS.Services.impl
         Task<CommonResponseModel<string>> ChangePassword(ChangePasswordRequest req);
         Task<CommonResponseModel<string>> ChangePasswordByAdmin(ChangePasswordByAdminRequest req);
 
-        Task<CommonResponseModel<string>> RegisForLunch(RegisForLunchRequest req);
+        
 
-        Task<CommonResponseModel<string>> ImportListLunchDetail(ImportLunchRequest req);
-
-        Task<CommonResponseModel<PagingResponse<RegisForLunch>>> GetPagingRegisForLunch(GetRegisForLunchRequest req);
-
-        Task<CommonResponseModel<PagingResponse<RegisForLunchDetail>>> GetPagingRegisForLunchDetail(GetRegisForLunchDetail req);
-
-        Task<CommonResponseModel<PagingResponse<RegisForLunchDetail>>> GetDsDiemDanhAnTrua(GetDsDiemDanhRequest req);
-
-        Task<CommonResponseModel<DataCountLunchDetail>> GetDataCountLunchDetail(GetDataCountLunchDetailReq req);
-
-        Task<CommonResponseModel<RegisForLunchDetail>> GetDetailLunchById(GetDetailRequest req);
-        Task<CommonResponseModel<string>> XacNhanAnTrua(XacNhanAnTrua req);
-
-        Task<CommonResponseModel<string>> AutoRegisLunch();
-
+        // Tính năng lấy log chấm công
         Task<CommonResponseModel<string>> SyncAttendanceLog();
-
         Task<CommonResponseModel<PagingResponse<AttendanceLogResponse>>> GetPagingAttendanceLog(GetPagingAttendanceLog req);
         Task<CommonResponseModel<CountThongKeChamCong>> GetCountThongkeChamCong();
+
+
+
+        // Tự động đăng ký ăn trưa
+        Task<CommonResponseModel<string>> AutoRegisLunch();
+        Task<CommonResponseModel<DataCountLunchDetail>> GetDataCountLunchDetail(GetDataCountLunchDetailReq req);
+
+        Task<CommonResponseModel<string>> XacNhanAnTrua(XacNhanAnTrua req);
+        Task<CommonResponseModel<PagingResponse<RegisForLunch>>> GetPagingRegisForLunch(GetRegisForLunchRequest req);
+        Task<CommonResponseModel<PagingResponse<RegisForLunchDetail>>> GetPagingRegisForLunchDetail(GetRegisForLunchDetail req);
+        Task<CommonResponseModel<PagingResponse<RegisForLunchDetail>>> GetDsDiemDanhAnTrua(GetDsDiemDanhRequest req);
+
+
+
+
 
     }
 }

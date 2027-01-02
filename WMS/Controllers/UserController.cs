@@ -139,13 +139,6 @@ namespace WMS.Controllers
             return Ok(res);
         }
 
-        [HttpPost("get-regis-detail-by-id")]
-        public async Task<IActionResult> GetDetailLunchById(GetDetailRequest req)
-        {
-            var res = await _userService.GetDetailLunchById(req);
-            return Ok(res);
-        }
-
         [HttpPost("xac-nhan-an-trua")]
         public async Task<IActionResult> XacNhanAnTrua(XacNhanAnTrua req)
         {
@@ -461,11 +454,10 @@ namespace WMS.Controllers
             return Ok(res);
         }
 
-        [HttpPost("gAuto-regis-lunch")]
+        [HttpPost("auto-regis-lunch")]
         public async Task<IActionResult> AutoRegisLunch() {
             var res = await _userService.AutoRegisLunch();
             return Ok(res);
         }
-
     }
 }

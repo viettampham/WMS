@@ -943,6 +943,21 @@ namespace WMS.Services.Service
                 tget.PendingAsigneeCode = "";
                 tget.PendingAsigneeName = "";
 
+                //Check xem đã auto đăng ký tự động chưa -- nếu rồi thì update value thành không đăng ký
+                string[] arrDate = tget.DayLeaves.Split(",");
+                foreach (string dateString in arrDate) {
+                    DateOnly date = DateOnly.FromDateTime(Convert.ToDateTime(dateString));
+                    AutoCreateLunch check = await _context.AutoCreateLunches.Where(x => x.DateLunch == date).FirstOrDefaultAsync();
+                    if (check != null) {
+                        RegisForLunchDetail detail = await _context.RegisForLunchDetails.Where(x => x.Code == tget.UserCode && x.IdRegis == check.Id).FirstOrDefaultAsync();
+                        if (detail != null) {
+                            detail.Status = "Không đăng ký";
+                            detail.Reason = "Nghỉ phép";
+                            detail.ImportDate = DateTime.Now;
+                        }
+                    }
+                }
+
                 await _context.LogApproves.AddRangeAsync(lstLog);
                 await _context.SaveChangesAsync();
 
